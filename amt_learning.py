@@ -37,7 +37,7 @@ AMT_FEATURES = [
 ]
 
 
-def _read_history(path: Path) -> pd.DataFrame:
+def _read_history(path: Path, minimum_rows: int = 10000) -> pd.DataFrame:
     frame = pd.read_csv(path)
     required = {'time', 'open', 'high', 'low', 'close'}
     if not required.issubset(frame.columns):
@@ -45,7 +45,7 @@ def _read_history(path: Path) -> pd.DataFrame:
     for name in required:
         frame[name] = pd.to_numeric(frame[name], errors='coerce')
     frame = frame.dropna(subset=list(required)).sort_values('time').drop_duplicates('time').reset_index(drop=True)
-    if len(frame) < 10000:
+    if len(frame) < minimum_rows:
         raise ValueError(f'AMT learning needs substantial history; file has {len(frame):,} M15 rows.')
     values = frame[['open', 'high', 'low', 'close']].to_numpy(float)
     if not np.isfinite(values).all() or np.any(values[:, 2] > values[:, 3]) or np.any(values[:, 1] < values[:, 3]):
@@ -94,7 +94,7 @@ def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60,
         raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
     if not np.isfinite(row_size) or row_size <= 0:
         raise ValueError('AMT price row size must be positive and finite.')
-    frame = _read_history(path)
+    frame = _read_history(path, minimum_rows=1)
     times = frame.time.to_numpy(np.int64)
     session_offset = int(session_start_hour) * 3600
     day_keys = np.floor_divide(times - session_offset, 86400)

@@ -248,7 +248,25 @@ class APIServer(BaseHTTPRequestHandler):
                 session = int(query.get('session', ['1'])[0])
                 ib = int(query.get('ib', ['60'])[0])
                 from gasf_similar import history_path
-                data_path = history_path(symbol)
+                try:
+                    data_path = history_path(symbol)
+                except FileNotFoundError:
+                    job_id = None
+                    deadline = time.monotonic() + 180
+                    while time.monotonic() < deadline:
+                        try:
+                            data_path = history_path(symbol)
+                            break
+                        except FileNotFoundError:
+                            state = HISTORY_DOWNLOAD.status()
+                            if job_id is not None and state.get('job_id') == job_id and not state.get('running') and state.get('error'):
+                                raise ValueError(f"Could not download {symbol} M15 history: {state['error']}")
+                            if not state.get('running'):
+                                state = HISTORY_DOWNLOAD.start([symbol], ['M15'], force=False, years=1)
+                                job_id = state.get('job_id')
+                            time.sleep(0.5)
+                    else:
+                        raise TimeoutError(f'Timed out while downloading {symbol} M15 history from MetaTrader 5.')
                 point = broker_point(symbol, required=True)
                 self._send_json(latest_levels(data_path, session, ib, symbol=symbol, row_size=point * 50), 200, allow_nan=False)
             except Exception as error:

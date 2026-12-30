@@ -45,7 +45,7 @@ html,body{height:100%;font-family:'Segoe UI',sans-serif;font-size:13px;backgroun
 .chart-toolbar #btnNdsDebug{color:#8ed7ff;border-color:#398ac6;background:#122c40}
 .chart-toolbar #btnCnnLive{color:#8ff0d4;border-color:#5bd5b3;background:#143b37}
 .chart-toolbar #btnGasf{color:#bb99ff;border-color:#bb99ff;background:#302046}
-.chart-toolbar #btnAmtChart{color:#75dfff;border-color:#3ba6cb;background:#153346}
+.amt-chart-toggle{position:absolute;z-index:30;top:9px;left:10px;color:#75dfff;border-color:#3ba6cb;background:#153346;padding:4px 8px;font-size:10px}
 .chart-toolbar #btnGasfVisual{color:#b3ffd9;border-color:#b3ffd9;background:#163829}
 .chart-toolbar #btnCubicLive{color:#d8b9ff;border-color:#b489ed;background:#302046}
 .chart-toolbar #btnHistoryDownload{color:#9bf0ba;border-color:#398c59;background:#143525}
@@ -192,7 +192,6 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
       <select id="chartTimeframeSelect" aria-label="Timeframe"><option value="">Select timeframe</option></select>
       <span class="sym-title" id="symTitle">-</span>
       <span class="tf-badge" id="tfBadge" style="display:none">-</span>
-      <button class="settings-btn" id="btnAmtChart" type="button" aria-pressed="false" onclick="amtChart.toggle(...(gasfView.getAmtSettings()))" title="Show TPO profile and AMT levels on the main chart">AMT on chart</button>
       <div class="chart-style-controls" aria-label="Chart style">
         <button class="settings-btn chart-view-btn" id="btnCandles" onclick="ndsChartView.setStyle('candles')" aria-pressed="true">CANDLE</button>
         <button class="settings-btn chart-view-btn" id="btnRenko" onclick="ndsChartView.setStyle('renko')" aria-pressed="false">RENKO</button>
@@ -217,6 +216,7 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
 
     <div class="chart-stage">
       <div class="chart-wrap">
+        <button class="settings-btn amt-chart-toggle" id="btnAmtChart" type="button" aria-pressed="false" onclick="amtChart.toggle(...(gasfView.getAmtSettings()))" title="Show TPO profile and AMT levels on the main chart">AMT on chart</button>
         <div id="tvchart"></div>
         <div class="chart-placeholder" id="placeholder">
           <div class="big">CNN Vision Lab</div>
@@ -590,14 +590,14 @@ statusTimer = setInterval(loadStatus, dashConfig.interval);
 <script src="/chart_drawing_tools.js?v=20261210-clean"></script>
 <script src="/nds_debug.js?v=20261205"></script>
 <script src="/murrey_math.js?v=20261219-2"></script>
-<script src="/gasf_view.js?v=20261230-amt-chart-toggle-6"></script>
+<script src="/gasf_view.js?v=20261230-amt-chart-toggle-7"></script>
 <script src="/gasf_visual.js?v=20261219-symbol-3"></script>
 <script src="/live_cubic.js?v=20261219-window-3"></script>
 <script src="/history_download.js?v=20261225-2"></script>
 <script src="/chart_indicators.js?v=20261217-daily-profiles"></script>
 <script src="/goa_report.js?v=20261227-2"></script>
 <script src="/goa_panel.js?v=20261227-2"></script>
-<script src="/amt_chart.js?v=4"></script>
+<script src="/amt_chart.js?v=5"></script>
 <script src="/amt_learning.js?v=1"></script>
 <script src="/market_kmeans.js?v=1"></script>
 <script>if (selSym && selTf) window.marketKmeans.update(selSym, selTf);</script>

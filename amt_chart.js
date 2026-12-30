@@ -133,6 +133,11 @@
       if (!visible || selTf !== 'M15') return;
       renderLevels(data);
     } catch (error) {
+      visible = false;
+      clearLines();
+      if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
+      button()?.setAttribute('aria-pressed', 'false');
+      if (button()) button().textContent = 'AMT on chart';
       legend().textContent = `AMT overlay unavailable\n${error.message}`;
       legend().hidden = false;
     }
