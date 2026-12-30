@@ -1,6 +1,6 @@
 # CNN Vision Lab
 
-A local Windows dashboard for MetaTrader 5 charts, market structure tools, and research models. It includes a GASF/CNN workflow and an optional K-means market-regime input for CNN experiments.
+A local Windows dashboard for MetaTrader 5 charts, market structure tools, and research models. It includes a GASF/CNN workflow with optional AMT profile and K-means market-regime inputs for CNN experiments.
 
 ## Run the dashboard
 
@@ -13,7 +13,7 @@ Keep the terminal window open while using the dashboard.
 
 ## CNN and K-means research
 
-In the GASF panel, the Learning / Colab section can prepare a training notebook. K-means adds four one-hot market-regime channels to the CNN input. Its encoder is fitted on the training prefix and then reused for validation, test, and inference. The A/B notebook compares the baseline CNN with the K-means input and reports a research P&L using an assumed round-trip cost.
+In the GASF panel, the Learning / Colab section can prepare a training notebook. AMT adds causal TPO value-area, prior-profile, opening-location and Initial Balance features with availability masks. K-means is an optional four-channel market-regime input; its encoder is fitted on the training prefix and then reused for validation, test, and inference. The comparison notebook defaults to baseline CNN versus CNN with AMT and reports a research P&L using an assumed round-trip cost.
 
 These experiments do not establish trading profitability. The P&L simulation uses next-candle-open entry and a 20-candle close exit; it does not model position size, exact broker fills, stop-loss, or take-profit.
 

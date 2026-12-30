@@ -20,6 +20,7 @@ MODELS = {
     'D_tpo_poc': 'close,upper,lower,body,tpo',
     'E_order_block': 'close,upper,lower,body,ob',
     'F_kmeans_regime': 'close,upper,lower,body,kmeans',
+    'G_amt_profile': 'close,upper,lower,body,amt',
 }
 
 
@@ -56,7 +57,7 @@ def paired_block_interval(truth, baseline, candidate, block_size=20, repetitions
 def main():
     if not DATA.is_file():
         raise FileNotFoundError(f'History file not found: {DATA}')
-    selected = [name.strip() for name in os.environ.get('CNN_COMPARISON_MODELS', 'A_baseline,F_kmeans_regime').split(',') if name.strip()]
+    selected = [name.strip() for name in os.environ.get('CNN_COMPARISON_MODELS', 'A_baseline,G_amt_profile').split(',') if name.strip()]
     if len(selected) < 2 or len(selected) != len(set(selected)) or selected[0] != 'A_baseline' or any(name not in MODELS for name in selected):
         raise ValueError('CNN_COMPARISON_MODELS must start with A_baseline followed by unique supported models.')
     data_hash = hashlib.sha256(DATA.read_bytes()).hexdigest()

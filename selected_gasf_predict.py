@@ -51,6 +51,7 @@ def validate_model(content):
     preprocessing = {'poc': 'developing_utc_tick_volume_48_bins',
                      'tpo': 'developing_utc_30min_auto_rows',
                      'ob': 'break5_body_atr_lookback20_expire300',
+                     'amt': 'causal_tpo_value_area_initial_balance_v1',
                      'input': 'gasf_and_signed_series_with_masks'}
     if any(key in metadata and metadata[key] != value for key, value in preprocessing.items()):
         raise ValueError('Unsupported model feature preprocessing.')
@@ -67,6 +68,14 @@ def validate_model(content):
             raise ValueError('Invalid fitted K-means regime encoder.') from error
     elif regime_encoder is not None:
         raise ValueError('Model includes an unused K-means regime encoder.')
+    if 'amt' in features:
+        if metadata.get('amt') != preprocessing['amt']:
+            raise ValueError('Unsupported AMT feature preprocessing.')
+        session_hour = metadata.get('amt_session_start_utc_hour')
+        ib_minutes = metadata.get('amt_ib_minutes')
+        if (isinstance(session_hour, bool) or not isinstance(session_hour, int) or not 0 <= session_hour <= 23
+                or isinstance(ib_minutes, bool) or not isinstance(ib_minutes, int) or ib_minutes not in (30, 60, 90, 120)):
+            raise ValueError('Invalid AMT session or initial-balance settings.')
     label_method = metadata.get('label_method', 'simple_atr')
     multiplier = metadata.get('adr_multiplier')
     if label_method not in ('simple_atr', 'previous_utc_day_adr', 'previous_utc_day_adr_plus_round_trip_cost') or (label_method in ('previous_utc_day_adr', 'previous_utc_day_adr_plus_round_trip_cost') and (metadata.get('adr_days') != 20 or isinstance(multiplier, bool) or not isinstance(multiplier, (int, float)) or not math.isfinite(multiplier) or not 0 < multiplier <= 2)):
@@ -223,7 +232,10 @@ def predict(payload):
         raise ValueError('Context candles must be chronological and unique.')
     atr = simple_atr(frame)
     anchor = len(frame) - 1
-    derived = research_series(frame, atr, metadata['features'], tpo_point=metadata['tpo_point'], regime_encoder=metadata.get('kmeans_encoder'))
+    derived = research_series(frame, atr, metadata['features'], tpo_point=metadata['tpo_point'],
+                              regime_encoder=metadata.get('kmeans_encoder'),
+                              amt_session_start_utc_hour=metadata.get('amt_session_start_utc_hour', 1),
+                              amt_ib_minutes=metadata.get('amt_ib_minutes', 60))
     values = normalized_window(frame, atr, derived, anchor, metadata['features'])
     scores = forward(values, model)
     return {'features': metadata['features'], 'channels': metadata['channels'],

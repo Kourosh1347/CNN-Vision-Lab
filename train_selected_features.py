@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from market_kmeans import assign_regime_channels, fit_regime_encoder, market_feature_matrix
+from amt_learning import AMT_FEATURES, _amt_features
 
 
 WINDOW = 32
@@ -23,7 +24,7 @@ FIRST_START = 334
 ADR_DAYS = 20
 ADR_MULTIPLIER = 0.20
 CLASSES = ['Sell', 'Neutral', 'Buy']
-SUPPORTED = ('open', 'high', 'low', 'close', 'upper', 'lower', 'body', 'volume', 'poc', 'ob', 'tpo', 'kmeans')
+SUPPORTED = ('open', 'high', 'low', 'close', 'upper', 'lower', 'body', 'volume', 'poc', 'ob', 'tpo', 'kmeans', 'amt')
 CUBIC_METHOD = 'rolling_hlc3_ols_endpoint_v1'
 ROOT = Path(__file__).resolve().parent
 
@@ -151,7 +152,8 @@ def developing_tpo(times, high, low, point=0.01):
     return ((start_price + poc_index * step) + (start_price + (poc_index + 1) * step)) / 2
 
 
-def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime_encoder=None):
+def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime_encoder=None,
+                    amt_session_start_utc_hour=1, amt_ib_minutes=60):
     count = len(frame)
     opening, high, low, close, volume = (frame[name].to_numpy(dtype=np.float64) for name in ['open', 'high', 'low', 'close', 'volume'])
     times = frame.time.to_numpy(dtype=np.int64)
@@ -163,6 +165,12 @@ def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime
         encoded = assign_regime_channels(regime_values, regime_encoder)
         for index in range(encoded.shape[1]):
             result[f'kmeans_{index}'] = encoded[:, index]
+    if 'amt' in features:
+        amt_values = _amt_features(frame, session_start_hour=amt_session_start_utc_hour,
+                                   ib_minutes=amt_ib_minutes,
+                                   progress_callback=(lambda pct, message: print(message, flush=True)) if progress else None)
+        for index, name in enumerate(AMT_FEATURES):
+            result[f'amt_{name}'] = amt_values[:, index]
     for name in features:
         window = cubic_window(name)
         if window is not None:
@@ -219,7 +227,13 @@ def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime
 def channel_names(features):
     channels = []
     for name in features:
-        channels.extend([f'kmeans_{index}' for index in range(4)] if name == 'kmeans' else [name])
+        if name == 'kmeans':
+            channels.extend([f'kmeans_{index}' for index in range(4)])
+        elif name == 'amt':
+            for feature in AMT_FEATURES:
+                channels.extend([f'amt_{feature}', f'amt_{feature}_mask'])
+        else:
+            channels.append(name)
     return channels + [name + 'Mask' for name in ('poc', 'ob', 'tpo') if name in features]
 
 
@@ -237,6 +251,26 @@ def normalized_window(frame, atr, derived, anchor, features):
     for name in channel_names(features):
         if name in ('pocMask', 'obMask', 'tpoMask'):
             value = derived[name][start:anchor + 1]
+        elif name.startswith('amt_') and name.endswith('_mask'):
+            source = derived[name[:-5]][start:anchor + 1]
+            value = np.isfinite(source).astype(np.float64)
+        elif name.startswith('amt_'):
+            source = derived[name][start:anchor + 1]
+            valid = np.isfinite(source)
+            value = np.zeros(WINDOW, dtype=np.float64)
+            raw = source[valid]
+            if name.endswith(('_distance_atr', '_migration_atr', '_gap_atr')):
+                value[valid] = np.clip(raw / 3.0, -1, 1)
+            elif name.endswith(('_width_atr', '_range_atr')):
+                value[valid] = np.clip(raw / 3.0, 0, 1)
+            elif name.endswith('_concentration') or name.endswith('_overlap'):
+                value[valid] = np.clip(raw, 0, 1)
+            elif name.endswith('_skew'):
+                value[valid] = np.clip(raw / 3.0, -1, 1)
+            elif name.endswith('_prior_va'):
+                value[valid] = np.clip((raw - 0.5) / 1.5, -1, 1)
+            else:
+                value[valid] = np.clip(raw, 0, 1)
         elif name.startswith('kmeans_'):
             value = derived[name][start:anchor + 1]
         elif name in ('poc', 'ob', 'tpo'):
@@ -367,7 +401,12 @@ def main():
         )
         regime_encoder = fit_regime_encoder(regime_raw, clusters=4, fit_end=int(splits[0][-1]) + 1)
         print(f"K-means regime encoder fitted on training prefix only: K={regime_encoder['k']}", flush=True)
-    derived = research_series(frame, atr, features, progress=True, tpo_point=tpo_point, regime_encoder=regime_encoder)
+    amt_session_start = int(os.environ.get('CNN_AMT_SESSION_START_UTC_HOUR', '1'))
+    amt_ib_minutes = int(os.environ.get('CNN_AMT_IB_MINUTES', '60'))
+    if amt_session_start < 0 or amt_session_start > 23 or amt_ib_minutes not in (30, 60, 90, 120):
+        raise ValueError('AMT session must be 0–23 UTC and initial balance must be 30, 60, 90 or 120 minutes.')
+    derived = research_series(frame, atr, features, progress=True, tpo_point=tpo_point, regime_encoder=regime_encoder,
+                              amt_session_start_utc_hour=amt_session_start, amt_ib_minutes=amt_ib_minutes)
     close = frame.close.to_numpy(dtype=np.float64)
     opening = frame.open.to_numpy(dtype=np.float64)
     difference = close[HORIZON:] - opening[1:len(close) - HORIZON + 1]
@@ -481,7 +520,7 @@ def main():
             'end_utc': int(frame.time.iloc[result['last_anchor']]),
         }
     output = Path(os.environ.get('CNN_MODEL_OUTPUT', ROOT / 'selected_features_candidate.pt'))
-    torch.save({'state_dict': best_state, 'architecture': 'gasf_raw_v1', 'symbol': symbol, 'timeframe': 'M15', 'tpo_point': tpo_point, 'features': features, 'channels': channel_names(features), 'cubic_method': CUBIC_METHOD, 'kmeans_encoder': regime_encoder, 'window': WINDOW, 'horizon': HORIZON, 'classes': CLASSES, 'atr': 'simple_TR14', 'atr_multiplier': 1.0, 'scaling': 'fixed_3ATR', 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'poc': 'developing_utc_tick_volume_48_bins', 'tpo': 'developing_utc_30min_auto_rows', 'ob': 'break5_body_atr_lookback20_expire300', 'validation_loss': best_loss, 'history': str(path), 'input': 'gasf_and_signed_series_with_masks', 'evaluation': evaluation}, output)
+    torch.save({'state_dict': best_state, 'architecture': 'gasf_raw_v1', 'symbol': symbol, 'timeframe': 'M15', 'tpo_point': tpo_point, 'features': features, 'channels': channel_names(features), 'cubic_method': CUBIC_METHOD, 'kmeans_encoder': regime_encoder, 'amt_session_start_utc_hour': amt_session_start, 'amt_ib_minutes': amt_ib_minutes, 'window': WINDOW, 'horizon': HORIZON, 'classes': CLASSES, 'atr': 'simple_TR14', 'atr_multiplier': 1.0, 'scaling': 'fixed_3ATR', 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'poc': 'developing_utc_tick_volume_48_bins', 'tpo': 'developing_utc_30min_auto_rows', 'ob': 'break5_body_atr_lookback20_expire300', 'amt': 'causal_tpo_value_area_initial_balance_v1', 'validation_loss': best_loss, 'history': str(path), 'input': 'gasf_and_signed_series_with_masks', 'evaluation': evaluation}, output)
     if os.environ.get('CNN_METRICS_OUTPUT'):
         Path(os.environ['CNN_METRICS_OUTPUT']).write_text(json.dumps({'features': features, 'channels': channel_names(features), 'seed': seed, 'fold': fold, 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'window': WINDOW, 'horizon': HORIZON, 'history_rows': len(frame), 'history_start': int(frame.time.iloc[0]), 'history_end': int(frame.time.iloc[-1]), 'train_first_anchor': int(splits[0][0]), 'train_last_anchor': int(splits[0][-1]), 'validation_loss': float(best_loss), 'splits': metrics}, indent=2), encoding='utf-8')
     print(f'\nSaved research candidate: {output}\nThis model is incompatible with the current live model; no automatic deployment. Results exclude transaction costs and require independent walk-forward testing.', flush=True)

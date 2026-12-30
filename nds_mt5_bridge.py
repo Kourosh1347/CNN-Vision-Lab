@@ -479,6 +479,44 @@ class APIServer(BaseHTTPRequestHandler):
                 self._send_json({"error": str(error)}, 400)
             return
 
+        if path == "/api/gasf-history-info":
+            try:
+                import pandas as pd
+                qs = urllib.parse.parse_qs(parsed.query)
+                symbol = qs.get('symbol', [''])[0].strip()
+                if not symbol or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
+                    raise ValueError('Invalid symbol.')
+                if qs.get('timeframe', ['M15'])[0].upper() != 'M15':
+                    raise ValueError('History summary currently requires M15 candles.')
+                from gasf_similar import history_path
+                try:
+                    data_path = history_path(symbol)
+                except FileNotFoundError:
+                    legacy = Path(_DIR, 'XAUUSD_M15_History.csv')
+                    if symbol.upper() != 'XAUUSD' or not legacy.is_file():
+                        raise
+                    data_path = legacy
+                frame = pd.read_csv(data_path, usecols=['time', 'open', 'high', 'low', 'close'])
+                for name in ('time', 'open', 'high', 'low', 'close'):
+                    frame[name] = pd.to_numeric(frame[name], errors='coerce')
+                frame = frame.dropna(subset=['time', 'open', 'high', 'low', 'close'])
+                frame = frame[np.isfinite(frame[['time', 'open', 'high', 'low', 'close']].to_numpy(dtype=float)).all(axis=1)]
+                frame = frame.sort_values('time').drop_duplicates('time').reset_index(drop=True)
+                if frame.empty:
+                    raise ValueError('No valid M15 history rows found.')
+                times = frame.time.to_numpy(dtype=np.int64)
+                self._send_json({
+                    'symbol': symbol,
+                    'timeframe': 'M15',
+                    'bars': int(len(frame)),
+                    'first_time': int(times[0]),
+                    'last_time': int(times[-1]),
+                    'source': str(data_path.relative_to(_DIR)),
+                }, 200)
+            except (OSError, ValueError, KeyError) as error:
+                self._send_json({'error': str(error)}, 400)
+            return
+
         if path == "/api/symbol-point":
             try:
                 symbol = urllib.parse.parse_qs(parsed.query).get('symbol', [''])[0].strip()
@@ -559,7 +597,7 @@ class APIServer(BaseHTTPRequestHandler):
                 body = json.dumps(notebook, ensure_ascii=False).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/x-ipynb+json')
-                self.send_header('Content-Disposition', 'attachment; filename="CNN_Vision_Lab_AB_Colab.ipynb"')
+                self.send_header('Content-Disposition', 'attachment; filename="CNN_Vision_Lab_AMT_Colab.ipynb"')
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
@@ -603,7 +641,7 @@ class APIServer(BaseHTTPRequestHandler):
                     history_path = Path(_DIR, 'XAUUSD_M15_History.csv')
                 if history_path is None or not history_path.is_file():
                     raise ValueError(f'Download {symbol} M15 history first using History Download.')
-                point = broker_point(symbol, required='tpo' in selected)
+                point = broker_point(symbol, required='tpo' in selected) or 0.01
                 raw_history = history_path.read_bytes()
                 encoded = base64.b64encode(gzip.compress(raw_history)).decode("ascii")
                 found_history = found_features = False
