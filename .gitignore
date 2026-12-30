@@ -1,0 +1,23 @@
+# Python environments and bytecode
+.venv/
+runtime/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local market history, exports, and experiment outputs
+history/
+gasf_samples/
+*.csv
+*.npz
+*.pt
+run1.txt
+training_report*.txt
+model_evaluation_report.txt
+
+# Local runtime caches and scratch directories
+appdata/
+home/
+*.log
+*.tmp
+.ipynb_checkpoints/

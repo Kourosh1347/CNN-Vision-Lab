@@ -1,0 +1,127 @@
+(() => {
+  let visible = false;
+  let priceLines = [];
+  let currentLevels = null;
+  const button = () => document.getElementById('btnAmtView');
+
+  const style = document.createElement('style');
+  style.textContent = `.amt-chart-legend{position:absolute;z-index:20;right:10px;top:10px;width:190px;max-height:75vh;overflow:hidden;padding:8px 10px;border:1px solid #31526b;border-radius:5px;background:rgba(10,16,24,.94);color:#e7f1fa;font:11px 'Segoe UI',sans-serif;line-height:1.45;pointer-events:none}.amt-chart-legend[hidden]{display:none}.amt-profile-title{color:#36c0ed;font-weight:700}.amt-profile-shape{color:#c895ff;margin:3px 0 6px}.amt-profile-rows{display:flex;flex-direction:column;overflow:hidden;max-height:250px;border-left:1px solid #4a5c6d;padding-left:4px}.amt-profile-row{height:3px;min-height:3px;display:flex;align-items:center}.amt-profile-bar{height:2px;min-width:1px}.amt-level-summary{margin-top:6px;color:#d2deea;font-size:10px;white-space:pre-line}`;
+  document.head.append(style);
+
+  function legend() {
+    let node = document.getElementById('amt-chart-legend');
+    if (!node) {
+      node = document.createElement('div');
+      node.id = 'amt-chart-legend';
+      node.className = 'amt-chart-legend';
+      node.hidden = true;
+      document.querySelector('.chart-wrap')?.append(node);
+    }
+    return node;
+  }
+
+  function clearLines() {
+    if (typeof cSeries !== 'undefined' && cSeries) {
+      for (const line of priceLines) {
+        try { cSeries.removePriceLine(line); } catch (_) { /* chart series was rebuilt */ }
+      }
+    }
+    priceLines = [];
+  }
+
+  function renderLevels(data) {
+    clearLines();
+    if (!data || typeof cSeries === 'undefined' || !cSeries) return;
+    currentLevels = data;
+    for (const item of data.levels) {
+      priceLines.push(cSeries.createPriceLine({
+        price: item.value,
+        color: item.color,
+        lineWidth: item.name === 'POC' ? 2 : 1,
+        lineStyle: item.name === 'POC' ? LightweightCharts.LineStyle.Solid : LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: `AMT ${item.name}`
+      }));
+    }
+    const card = legend();
+    card.replaceChildren();
+    const title = document.createElement('div');
+    title.className = 'amt-profile-title';
+    title.textContent = 'SAVED TPO · XAUUSD M15';
+    card.append(title);
+    const shape = document.createElement('div');
+    shape.className = 'amt-profile-shape';
+    shape.textContent = `PROFILE · ${data.profile_shape}`;
+    card.append(shape);
+    const rows = document.createElement('div');
+    rows.className = 'amt-profile-rows';
+    const maxCount = Math.max(1, ...data.profile_rows.map(row => row.count));
+    for (const row of [...data.profile_rows].reverse()) {
+      const line = document.createElement('div');
+      line.className = 'amt-profile-row';
+      const bar = document.createElement('span');
+      bar.className = 'amt-profile-bar';
+      bar.style.width = `${Math.max(2, 92 * row.count / maxCount)}px`;
+      bar.style.background = row.is_poc ? '#ffbd35' : row.in_value_area ? '#e6f3fb' : '#566373';
+      line.append(bar);
+      rows.append(line);
+    }
+    card.append(rows);
+    const lines = data.levels.map(item => `${item.name}: ${item.value.toFixed(2)}`).join('\n');
+    const summary = document.createElement('div');
+    summary.className = 'amt-level-summary';
+    summary.textContent = `${lines}\nLast saved bar: ${new Date(data.last_closed_bar_utc * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nIB ${data.ib_ready ? 'ready' : 'not complete'} · 70% VA is TPO coverage, not probability`;
+    card.append(summary);
+    card.hidden = false;
+    button()?.setAttribute('aria-pressed', 'true');
+    if (button()) button().textContent = 'Hide saved profile';
+  }
+
+  async function refresh(session = 1, ib = 60) {
+    if (!visible || selSym !== 'XAUUSD' || selTf !== 'M15') return;
+    try {
+      const response = await fetch(`/api/amt-learning/levels?session=${session}&ib=${ib}&_=${Date.now()}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AMT levels are not available');
+      if (!visible || selSym !== 'XAUUSD' || selTf !== 'M15') return;
+      renderLevels(data);
+    } catch (error) {
+      legend().textContent = `AMT overlay unavailable\n${error.message}`;
+      legend().hidden = false;
+    }
+  }
+
+  async function toggle(session = 1, ib = 60) {
+    if (visible) {
+      visible = false;
+      clearLines();
+      legend().hidden = true;
+      button()?.setAttribute('aria-pressed', 'false');
+      if (button()) button().textContent = 'Show saved profile';
+      return;
+    }
+    if (selSym !== 'XAUUSD' || selTf !== 'M15') {
+      alert('Select XAUUSD and M15 to display the AMT levels.');
+      return;
+    }
+    visible = true;
+    if (button()) button().disabled = true;
+    try { await refresh(session, ib); }
+    finally { if (button()) button().disabled = false; }
+  }
+
+  function update(symbol, timeframe) {
+    if (!visible) return;
+    if (symbol !== 'XAUUSD' || timeframe !== 'M15') {
+      visible = false;
+      clearLines();
+      legend().hidden = true;
+      button()?.setAttribute('aria-pressed', 'false');
+      if (button()) button().textContent = 'Show saved profile';
+    } else if (currentLevels) {
+      renderLevels(currentLevels);
+    }
+  }
+
+  window.amtChart = {toggle, refresh, update, current: () => currentLevels};
+})();

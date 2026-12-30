@@ -1,0 +1,110 @@
+{
+  "validation": {
+    "accuracy": 0.4479166666666667,
+    "training_majority_baseline": 0.4519675925925926,
+    "classification_report": {
+      "Sell": {
+        "precision": 0.4503311258278146,
+        "recall": 0.9577464788732394,
+        "f1-score": 0.6126126126126126,
+        "support": 781.0
+      },
+      "Neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 295.0
+      },
+      "Buy": {
+        "precision": 0.3880597014925373,
+        "recall": 0.03987730061349693,
+        "f1-score": 0.07232267037552156,
+        "support": 652.0
+      },
+      "accuracy": 0.4479166666666667,
+      "macro avg": {
+        "precision": 0.279463609106784,
+        "recall": 0.3325412598289121,
+        "f1-score": 0.2283117609960447,
+        "support": 1728.0
+      },
+      "weighted avg": {
+        "precision": 0.3499557492156583,
+        "recall": 0.4479166666666667,
+        "f1-score": 0.30416946269403383,
+        "support": 1728.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        748,
+        0,
+        33
+      ],
+      [
+        287,
+        0,
+        8
+      ],
+      [
+        626,
+        0,
+        26
+      ]
+    ]
+  },
+  "test_exploratory": {
+    "accuracy": 0.5011574074074074,
+    "training_majority_baseline": 0.5167824074074074,
+    "classification_report": {
+      "Sell": {
+        "precision": 0.5147705845380264,
+        "recall": 0.9171332586786114,
+        "f1-score": 0.6594202898550725,
+        "support": 893.0
+      },
+      "Neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 223.0
+      },
+      "Buy": {
+        "precision": 0.34306569343065696,
+        "recall": 0.07679738562091504,
+        "f1-score": 0.12550066755674233,
+        "support": 612.0
+      },
+      "accuracy": 0.5011574074074074,
+      "macro avg": {
+        "precision": 0.28594542598956113,
+        "recall": 0.3313102147665088,
+        "f1-score": 0.2616403191372716,
+        "support": 1728.0
+      },
+      "weighted avg": {
+        "precision": 0.38752681503010394,
+        "recall": 0.5011574074074074,
+        "f1-score": 0.3852249579776077,
+        "support": 1728.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        819,
+        0,
+        74
+      ],
+      [
+        207,
+        0,
+        16
+      ],
+      [
+        565,
+        0,
+        47
+      ]
+    ]
+  }
+}

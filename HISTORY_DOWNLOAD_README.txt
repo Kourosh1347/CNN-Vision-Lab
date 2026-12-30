@@ -1,0 +1,1 @@
+History Download: start the app, click HISTORY DOWNLOAD beside DEBUG / XRAY, select scrollable symbols and timeframes, then start. Files are saved in the history folder. MetaTrader 5 must be open and connected.
