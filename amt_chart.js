@@ -91,23 +91,30 @@
     }
   }
 
-  async function toggle(session = 1, ib = 60) {
-    if (visible) {
-      visible = false;
-      clearLines();
-      legend().hidden = true;
-      button()?.setAttribute('aria-pressed', 'false');
-      if (button()) button().textContent = 'Show saved profile';
-      return;
-    }
+  function hide() {
+    visible = false;
+    clearLines();
+    legend().hidden = true;
+    button()?.setAttribute('aria-pressed', 'false');
+    if (button()) button().textContent = 'Show saved profile';
+    return false;
+  }
+
+  async function show(session = 1, ib = 60) {
     if (selSym !== 'XAUUSD' || selTf !== 'M15') {
       alert('Select XAUUSD and M15 to display the AMT levels.');
-      return;
+      return false;
     }
     visible = true;
+    clearLines();
+    currentLevels = null;
     if (button()) button().disabled = true;
-    try { await refresh(session, ib); }
+    try { await refresh(session, ib); return !!currentLevels; }
     finally { if (button()) button().disabled = false; }
+  }
+
+  async function toggle(session = 1, ib = 60) {
+    return visible ? hide() : show(session, ib);
   }
 
   function update(symbol, timeframe) {
@@ -123,5 +130,5 @@
     }
   }
 
-  window.amtChart = {toggle, refresh, update, current: () => currentLevels};
+  window.amtChart = {show, hide, toggle, refresh, update, current: () => currentLevels};
 })();
