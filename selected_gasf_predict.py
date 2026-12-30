@@ -235,7 +235,7 @@ def predict(payload):
     derived = research_series(frame, atr, metadata['features'], tpo_point=metadata['tpo_point'],
                               regime_encoder=metadata.get('kmeans_encoder'),
                               amt_session_start_utc_hour=metadata.get('amt_session_start_utc_hour', 1),
-                              amt_ib_minutes=metadata.get('amt_ib_minutes', 60))
+                              amt_ib_minutes=metadata.get('amt_ib_minutes', 60), amt_row_size=metadata.get('amt_row_size', metadata.get('tpo_point', 0.01) * 50))
     values = normalized_window(frame, atr, derived, anchor, metadata['features'])
     scores = forward(values, model)
     return {'features': metadata['features'], 'channels': metadata['channels'],

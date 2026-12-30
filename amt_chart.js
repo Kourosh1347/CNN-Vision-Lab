@@ -2,6 +2,8 @@
   let visible = false;
   let priceLines = [];
   let currentLevels = null;
+  let currentSession = 1;
+  let currentIb = 60;
   const button = () => document.getElementById('btnAmtView');
 
   const style = document.createElement('style');
@@ -47,7 +49,7 @@
     card.replaceChildren();
     const title = document.createElement('div');
     title.className = 'amt-profile-title';
-    title.textContent = 'SAVED TPO · XAUUSD M15';
+    title.textContent = `TPO PROFILE · ${data.symbol} M15`;
     card.append(title);
     const shape = document.createElement('div');
     shape.className = 'amt-profile-shape';
@@ -67,7 +69,8 @@
       rows.append(line);
     }
     card.append(rows);
-    const lines = data.levels.map(item => `${item.name}: ${item.value.toFixed(2)}`).join('\n');
+    const precision = Math.max(0, Math.min(8, Math.ceil(-Math.log10(data.price_row_size))));
+    const lines = data.levels.map(item => `${item.name}: ${item.value.toFixed(precision)}`).join('\n');
     const summary = document.createElement('div');
     summary.className = 'amt-level-summary';
     summary.textContent = `${lines}\nLast saved bar: ${new Date(data.last_closed_bar_utc * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nIB ${data.ib_ready ? 'ready' : 'not complete'} · 70% VA is TPO coverage, not probability`;
@@ -77,13 +80,15 @@
     if (button()) button().textContent = 'Hide saved profile';
   }
 
-  async function refresh(session = 1, ib = 60) {
-    if (!visible || selSym !== 'XAUUSD' || selTf !== 'M15') return;
+  async function refresh(session = currentSession, ib = currentIb) {
+    if (!visible || !selSym || selTf !== 'M15') return;
+    currentSession = session;
+    currentIb = ib;
     try {
-      const response = await fetch(`/api/amt-learning/levels?session=${session}&ib=${ib}&_=${Date.now()}`);
+      const response = await fetch(`/api/amt-learning/levels?symbol=${encodeURIComponent(selSym)}&session=${session}&ib=${ib}&_=${Date.now()}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AMT levels are not available');
-      if (!visible || selSym !== 'XAUUSD' || selTf !== 'M15') return;
+      if (!visible || selTf !== 'M15') return;
       renderLevels(data);
     } catch (error) {
       legend().textContent = `AMT overlay unavailable\n${error.message}`;
@@ -101,8 +106,8 @@
   }
 
   async function show(session = 1, ib = 60) {
-    if (selSym !== 'XAUUSD' || selTf !== 'M15') {
-      alert('Select XAUUSD and M15 to display the AMT levels.');
+    if (!selSym || selTf !== 'M15') {
+      alert('Select a symbol and M15 to display the AMT levels.');
       return false;
     }
     visible = true;
@@ -119,15 +124,13 @@
 
   function update(symbol, timeframe) {
     if (!visible) return;
-    if (symbol !== 'XAUUSD' || timeframe !== 'M15') {
+    if (timeframe !== 'M15') {
       visible = false;
       clearLines();
       legend().hidden = true;
       button()?.setAttribute('aria-pressed', 'false');
       if (button()) button().textContent = 'Show saved profile';
-    } else if (currentLevels) {
-      renderLevels(currentLevels);
-    }
+    } else refresh(currentSession, currentIb);
   }
 
   window.amtChart = {show, hide, toggle, refresh, update, current: () => currentLevels};

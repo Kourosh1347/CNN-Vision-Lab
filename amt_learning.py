@@ -54,7 +54,7 @@ def _read_history(path: Path) -> pd.DataFrame:
     return frame
 
 
-def _value_area(profile: dict[int, int]) -> tuple[float, float, float, float, float]:
+def _value_area(profile: dict[int, int], row_size: float = ROW_SIZE) -> tuple[float, float, float, float, float]:
     rows = list(profile)
     if not rows:
         return (np.nan,) * 5
@@ -77,20 +77,23 @@ def _value_area(profile: dict[int, int]) -> tuple[float, float, float, float, fl
             right += 1
             included += right_count
     weights = np.asarray(list(profile.values()), dtype=float)
-    prices = (np.asarray(list(profile.keys()), dtype=float) + .5) * ROW_SIZE
+    prices = (np.asarray(list(profile.keys()), dtype=float) + .5) * row_size
     mean = float(np.average(prices, weights=weights))
     variance = float(np.average((prices - mean) ** 2, weights=weights))
     skew = float(np.average((prices - mean) ** 3, weights=weights) / max(variance ** 1.5, 1e-12))
-    return ((poc_row + .5) * ROW_SIZE, (right + 1) * ROW_SIZE, left * ROW_SIZE,
+    return ((poc_row + .5) * row_size, (right + 1) * row_size, left * row_size,
             float(peak / total), skew)
 
 
-def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60) -> dict:
+def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60,
+                  symbol: str = 'XAUUSD', row_size: float = ROW_SIZE) -> dict:
     """Return the developing TPO/IB levels for the most recent UTC session."""
     if not 0 <= int(session_start_hour) <= 23:
         raise ValueError('Session start hour must be from 0 to 23 UTC.')
     if int(ib_minutes) not in (30, 60, 90, 120):
         raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
+    if not np.isfinite(row_size) or row_size <= 0:
+        raise ValueError('AMT price row size must be positive and finite.')
     frame = _read_history(path)
     times = frame.time.to_numpy(np.int64)
     session_offset = int(session_start_hour) * 3600
@@ -102,14 +105,14 @@ def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60)
     bracket_rows: dict[int, set[int]] = {}
     for i in indices:
         bracket = int((times[i] - day_start) // (TPO_MINUTES * 60))
-        touched = set(range(int(np.floor(frame.low.iat[i] / ROW_SIZE)), int(np.floor(frame.high.iat[i] / ROW_SIZE)) + 1))
+        touched = set(range(int(np.floor(frame.low.iat[i] / row_size)), int(np.floor(frame.high.iat[i] / row_size)) + 1))
         known = bracket_rows.setdefault(bracket, set())
         for row in touched - known:
             profile[row] = profile.get(row, 0) + 1
         known.update(touched)
-    poc, vah, val, concentration, skew = _value_area(profile)
-    left = int(round(val / ROW_SIZE))
-    right = int(round(vah / ROW_SIZE)) - 1
+    poc, vah, val, concentration, skew = _value_area(profile, row_size)
+    left = int(round(val / row_size))
+    right = int(round(vah / row_size)) - 1
     ib_end = day_start + int(ib_minutes) * 60
     ib_indices = indices[(times[indices] >= day_start) & (times[indices] < ib_end)]
     expected = np.arange(day_start, ib_end, 900, dtype=np.int64)
@@ -136,7 +139,7 @@ def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60)
         if b - a >= max(3, int(.12 * len(smooth))) and valley <= .58 * min(smooth[a], smooth[b]):
             profile_shape = 'Double distribution'
     if profile_shape == 'Irregular / developing':
-        poc_location = (poc - (price_rows.min() + .5) * ROW_SIZE) / max((price_rows.max() - price_rows.min() + 1) * ROW_SIZE, ROW_SIZE)
+        poc_location = (poc - (price_rows.min() + .5) * row_size) / max((price_rows.max() - price_rows.min() + 1) * row_size, row_size)
         if poc_location >= .64:
             profile_shape = 'P-shaped candidate'
         elif poc_location <= .36:
@@ -144,23 +147,26 @@ def latest_levels(path: Path, session_start_hour: int = 1, ib_minutes: int = 60)
         elif abs(skew) <= .65:
             profile_shape = 'D-shaped candidate'
     profile_rows = [
-        {'price': float((row + .5) * ROW_SIZE), 'count': int(count),
-         'in_value_area': bool(left * ROW_SIZE <= (row + .5) * ROW_SIZE <= (right + 1) * ROW_SIZE),
-         'is_poc': bool(row == int(round(poc / ROW_SIZE - .5)))}
+        {'price': float((row + .5) * row_size), 'count': int(count),
+         'in_value_area': bool(left * row_size <= (row + .5) * row_size <= (right + 1) * row_size),
+         'is_poc': bool(row == int(round(poc / row_size - .5)))}
         for row, count in zip(price_rows, counts)
     ]
     return {
-        'symbol': 'XAUUSD', 'timeframe': 'M15', 'session_start_utc_hour': int(session_start_hour),
+        'symbol': symbol, 'timeframe': 'M15', 'session_start_utc_hour': int(session_start_hour),
         'initial_balance_minutes': int(ib_minutes), 'tpo_bracket_minutes': TPO_MINUTES,
-        'price_row_size': ROW_SIZE, 'session_start_utc': int(day_start),
+        'price_row_size': row_size, 'session_start_utc': int(day_start),
         'last_closed_bar_utc': int(times[indices[-1]]), 'session_bars': int(len(indices)),
         'ib_ready': bool(ib_ready), 'poc_concentration': float(concentration), 'profile_shape': profile_shape,
         'profile_skew': float(skew), 'profile_rows': profile_rows, 'levels': levels,
-        'note': 'Live TPO silhouette from the latest observed XAUUSD session. Shape label is a simple heuristic; VA uses 70% TPO coverage, not a probability.'
+        'note': f'Live TPO silhouette from the latest observed {symbol} session. Shape label is a simple heuristic; VA uses 70% TPO coverage, not a probability.'
     }
 
 
-def _amt_features(frame: pd.DataFrame, session_start_hour: int, ib_minutes: int, progress_callback=None) -> np.ndarray:
+def _amt_features(frame: pd.DataFrame, session_start_hour: int, ib_minutes: int, progress_callback=None,
+                  row_size: float = ROW_SIZE) -> np.ndarray:
+    if not np.isfinite(row_size) or row_size <= 0:
+        raise ValueError('AMT price row size must be positive and finite.')
     times = frame.time.to_numpy(np.int64)
     opening = frame.open.to_numpy(float)
     high = frame.high.to_numpy(float)
@@ -191,19 +197,19 @@ def _amt_features(frame: pd.DataFrame, session_start_hour: int, ib_minutes: int,
         session_open = opening[day_rows[0]]
         if previous_profile is not None:
             prev_poc, prev_vah, prev_val = previous_profile
-            prior_width = max(prev_vah - prev_val, ROW_SIZE)
+            prior_width = max(prev_vah - prev_val, row_size)
             open_loc = (session_open - prev_val) / prior_width
             gap = (session_open - previous_close) / max(atr[day_rows[0]], 1e-9) if np.isfinite(atr[day_rows[0]]) else np.nan
         else:
             prev_poc = prev_vah = prev_val = open_loc = gap = np.nan
         for global_i in day_rows:
             bracket = int((times[global_i] - day_start) // (TPO_MINUTES * 60))
-            touched = set(range(int(np.floor(low[global_i] / ROW_SIZE)), int(np.floor(high[global_i] / ROW_SIZE)) + 1))
+            touched = set(range(int(np.floor(low[global_i] / row_size)), int(np.floor(high[global_i] / row_size)) + 1))
             known = bracket_rows.setdefault(bracket, set())
             for row in touched - known:
                 profile[row] = profile.get(row, 0) + 1
             known.update(touched)
-            poc, vah, val, concentration, skew = _value_area(profile)
+            poc, vah, val, concentration, skew = _value_area(profile, row_size)
             if times[global_i] < ib_end:
                 ib_members.append(int(global_i))
             if not ib_ready and times[global_i] + 900 >= ib_end:
@@ -212,7 +218,7 @@ def _amt_features(frame: pd.DataFrame, session_start_hour: int, ib_minutes: int,
                 if len(observed) == len(expected) and np.array_equal(observed, expected):
                     ib_high, ib_low = float(np.max(high[ib_members])), float(np.min(low[ib_members]))
                     ib_ready = True
-            scale = max(atr[global_i] if np.isfinite(atr[global_i]) else 0, ROW_SIZE)
+            scale = max(atr[global_i] if np.isfinite(atr[global_i]) else 0, row_size)
             features[global_i, index['tpo_poc_distance_atr']] = (close[global_i] - poc) / scale
             features[global_i, index['tpo_vah_distance_atr']] = (close[global_i] - vah) / scale
             features[global_i, index['tpo_val_distance_atr']] = (close[global_i] - val) / scale
@@ -221,7 +227,7 @@ def _amt_features(frame: pd.DataFrame, session_start_hour: int, ib_minutes: int,
             features[global_i, index['tpo_profile_skew']] = skew
             if previous_profile is not None:
                 overlap = max(0.0, min(vah, prev_vah) - max(val, prev_val))
-                features[global_i, index['prior_value_overlap']] = overlap / max(min(vah - val, prev_vah - prev_val), ROW_SIZE)
+                features[global_i, index['prior_value_overlap']] = overlap / max(min(vah - val, prev_vah - prev_val), row_size)
                 features[global_i, index['poc_migration_atr']] = (poc - prev_poc) / scale
                 features[global_i, index['opening_location_prior_va']] = open_loc
                 features[global_i, index['opening_gap_atr']] = gap

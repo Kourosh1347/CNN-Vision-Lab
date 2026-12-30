@@ -153,7 +153,7 @@ def developing_tpo(times, high, low, point=0.01):
 
 
 def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime_encoder=None,
-                    amt_session_start_utc_hour=1, amt_ib_minutes=60):
+                    amt_session_start_utc_hour=1, amt_ib_minutes=60, amt_row_size=0.50):
     count = len(frame)
     opening, high, low, close, volume = (frame[name].to_numpy(dtype=np.float64) for name in ['open', 'high', 'low', 'close', 'volume'])
     times = frame.time.to_numpy(dtype=np.int64)
@@ -168,7 +168,8 @@ def research_series(frame, atr, features, progress=False, tpo_point=0.01, regime
     if 'amt' in features:
         amt_values = _amt_features(frame, session_start_hour=amt_session_start_utc_hour,
                                    ib_minutes=amt_ib_minutes,
-                                   progress_callback=(lambda pct, message: print(message, flush=True)) if progress else None)
+                                   progress_callback=(lambda pct, message: print(message, flush=True)) if progress else None,
+                                   row_size=amt_row_size)
         for index, name in enumerate(AMT_FEATURES):
             result[f'amt_{name}'] = amt_values[:, index]
     for name in features:
@@ -403,8 +404,11 @@ def main():
         print(f"K-means regime encoder fitted on training prefix only: K={regime_encoder['k']}", flush=True)
     amt_session_start = int(os.environ.get('CNN_AMT_SESSION_START_UTC_HOUR', '1'))
     amt_ib_minutes = int(os.environ.get('CNN_AMT_IB_MINUTES', '60'))
+    amt_row_size = float(os.environ.get('CNN_AMT_ROW_SIZE', str(tpo_point * 50)))
     if amt_session_start < 0 or amt_session_start > 23 or amt_ib_minutes not in (30, 60, 90, 120):
         raise ValueError('AMT session must be 0–23 UTC and initial balance must be 30, 60, 90 or 120 minutes.')
+    if 'amt' in features and (not np.isfinite(amt_row_size) or amt_row_size <= 0):
+        raise ValueError('AMT price row size must be positive and finite.')
     derived = research_series(frame, atr, features, progress=True, tpo_point=tpo_point, regime_encoder=regime_encoder,
                               amt_session_start_utc_hour=amt_session_start, amt_ib_minutes=amt_ib_minutes)
     close = frame.close.to_numpy(dtype=np.float64)
@@ -520,7 +524,7 @@ def main():
             'end_utc': int(frame.time.iloc[result['last_anchor']]),
         }
     output = Path(os.environ.get('CNN_MODEL_OUTPUT', ROOT / 'selected_features_candidate.pt'))
-    torch.save({'state_dict': best_state, 'architecture': 'gasf_raw_v1', 'symbol': symbol, 'timeframe': 'M15', 'tpo_point': tpo_point, 'features': features, 'channels': channel_names(features), 'cubic_method': CUBIC_METHOD, 'kmeans_encoder': regime_encoder, 'amt_session_start_utc_hour': amt_session_start, 'amt_ib_minutes': amt_ib_minutes, 'window': WINDOW, 'horizon': HORIZON, 'classes': CLASSES, 'atr': 'simple_TR14', 'atr_multiplier': 1.0, 'scaling': 'fixed_3ATR', 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'poc': 'developing_utc_tick_volume_48_bins', 'tpo': 'developing_utc_30min_auto_rows', 'ob': 'break5_body_atr_lookback20_expire300', 'amt': 'causal_tpo_value_area_initial_balance_v1', 'validation_loss': best_loss, 'history': str(path), 'input': 'gasf_and_signed_series_with_masks', 'evaluation': evaluation}, output)
+    torch.save({'state_dict': best_state, 'architecture': 'gasf_raw_v1', 'symbol': symbol, 'timeframe': 'M15', 'tpo_point': tpo_point, 'features': features, 'channels': channel_names(features), 'cubic_method': CUBIC_METHOD, 'kmeans_encoder': regime_encoder, 'amt_session_start_utc_hour': amt_session_start, 'amt_ib_minutes': amt_ib_minutes, 'amt_row_size': amt_row_size, 'window': WINDOW, 'horizon': HORIZON, 'classes': CLASSES, 'atr': 'simple_TR14', 'atr_multiplier': 1.0, 'scaling': 'fixed_3ATR', 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'poc': 'developing_utc_tick_volume_48_bins', 'tpo': 'developing_utc_30min_auto_rows', 'ob': 'break5_body_atr_lookback20_expire300', 'amt': 'causal_tpo_value_area_initial_balance_v1', 'validation_loss': best_loss, 'history': str(path), 'input': 'gasf_and_signed_series_with_masks', 'evaluation': evaluation}, output)
     if os.environ.get('CNN_METRICS_OUTPUT'):
         Path(os.environ['CNN_METRICS_OUTPUT']).write_text(json.dumps({'features': features, 'channels': channel_names(features), 'seed': seed, 'fold': fold, 'label_method': 'previous_utc_day_adr_plus_round_trip_cost', 'adr_days': ADR_DAYS, 'adr_multiplier': adr_multiplier, 'round_trip_cost_price': round_trip_cost, 'window': WINDOW, 'horizon': HORIZON, 'history_rows': len(frame), 'history_start': int(frame.time.iloc[0]), 'history_end': int(frame.time.iloc[-1]), 'train_first_anchor': int(splits[0][0]), 'train_last_anchor': int(splits[0][-1]), 'validation_loss': float(best_loss), 'splits': metrics}, indent=2), encoding='utf-8')
     print(f'\nSaved research candidate: {output}\nThis model is incompatible with the current live model; no automatic deployment. Results exclude transaction costs and require independent walk-forward testing.', flush=True)

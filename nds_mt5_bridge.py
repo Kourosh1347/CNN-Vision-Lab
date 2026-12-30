@@ -244,9 +244,13 @@ class APIServer(BaseHTTPRequestHandler):
             try:
                 from amt_learning import latest_levels
                 query = urllib.parse.parse_qs(parsed.query)
+                symbol = query.get('symbol', ['XAUUSD'])[0].strip()
                 session = int(query.get('session', ['1'])[0])
                 ib = int(query.get('ib', ['60'])[0])
-                self._send_json(latest_levels(Path(_DIR, 'history', 'XAUUSD_M15.csv'), session, ib), 200, allow_nan=False)
+                from gasf_similar import history_path
+                data_path = history_path(symbol)
+                point = broker_point(symbol, required=True)
+                self._send_json(latest_levels(data_path, session, ib, symbol=symbol, row_size=point * 50), 200, allow_nan=False)
             except Exception as error:
                 self._send_json({"error": str(error)}, 400)
             return
@@ -592,14 +596,12 @@ class APIServer(BaseHTTPRequestHandler):
                 amt_ib = int(qs.get('amt_ib_minutes', ['60'])[0])
                 if not 0 <= amt_session <= 23 or amt_ib not in (30, 60, 90, 120):
                     raise ValueError('Invalid AMT session or Initial Balance setting.')
-                if symbol.upper() != 'XAUUSD':
-                    raise ValueError('AMT comparison is currently configured for XAUUSD M15 only.')
                 point = broker_point(symbol, required=True)
                 notebook = json.loads(Path(_DIR, 'CNN_Vision_Lab_AB_Colab.ipynb').read_text(encoding='utf-8'))
                 for cell in notebook['cells']:
                     source = ''.join(cell.get('source', []))
                     if '# CNN_COMPARISON_SYMBOL' in source:
-                        cell['source'] = ['# CNN_COMPARISON_SYMBOL\n', 'SYMBOL = ' + repr(symbol) + '\n', 'TPO_POINT = ' + repr(point) + '\n', 'ROUND_TRIP_COST_PRICE = ' + repr(round_trip_cost) + '\n', 'AMT_SESSION_START_UTC_HOUR = ' + repr(amt_session) + '\n', 'AMT_IB_MINUTES = ' + repr(amt_ib) + '\n', "print('Symbol:', SYMBOL, '| AMT session:', AMT_SESSION_START_UTC_HOUR, ':00 UTC | Initial Balance:', AMT_IB_MINUTES, 'min | assumed round-trip cost:', ROUND_TRIP_COST_PRICE)\n"]
+                        cell['source'] = ['# CNN_COMPARISON_SYMBOL\n', 'SYMBOL = ' + repr(symbol) + '\n', 'TPO_POINT = ' + repr(point) + '\n', 'AMT_ROW_SIZE = TPO_POINT * 50\n', 'ROUND_TRIP_COST_PRICE = ' + repr(round_trip_cost) + '\n', 'AMT_SESSION_START_UTC_HOUR = ' + repr(amt_session) + '\n', 'AMT_IB_MINUTES = ' + repr(amt_ib) + '\n', "print('Symbol:', SYMBOL, '| AMT row size:', AMT_ROW_SIZE, '| AMT session:', AMT_SESSION_START_UTC_HOUR, ':00 UTC | Initial Balance:', AMT_IB_MINUTES, 'min | assumed round-trip cost:', ROUND_TRIP_COST_PRICE)\n"]
                 body = json.dumps(notebook, ensure_ascii=False).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/x-ipynb+json')
@@ -633,8 +635,6 @@ class APIServer(BaseHTTPRequestHandler):
                 amt_ib = int(qs.get('amt_ib_minutes', ['60'])[0])
                 if not 0 <= amt_session <= 23 or amt_ib not in (30, 60, 90, 120):
                     raise ValueError('Invalid AMT session or Initial Balance setting.')
-                if 'amt' in selected and symbol.upper() != 'XAUUSD':
-                    raise ValueError('AMT input is currently configured for XAUUSD M15 only.')
                 auto_cubic = qs.get('auto_cubic', ['0'])[0]
                 adr_multiplier = float(qs.get('adr_multiplier', ['0.1'])[0])
                 round_trip_cost = float(qs.get('round_trip_cost_price', ['0.30'])[0])
@@ -653,7 +653,7 @@ class APIServer(BaseHTTPRequestHandler):
                     history_path = Path(_DIR, 'XAUUSD_M15_History.csv')
                 if history_path is None or not history_path.is_file():
                     raise ValueError(f'Download {symbol} M15 history first using History Download.')
-                point = broker_point(symbol, required='tpo' in selected) or 0.01
+                point = broker_point(symbol, required=('tpo' in selected or 'amt' in selected)) or 0.01
                 raw_history = history_path.read_bytes()
                 encoded = base64.b64encode(gzip.compress(raw_history)).decode("ascii")
                 found_history = found_features = False
@@ -682,7 +682,7 @@ class APIServer(BaseHTTPRequestHandler):
                         ]
                         found_history = True
                     if cell.get('cell_type') == 'code' and '# CNN_FEATURES_SELECTION' in source:
-                        cell['source'] = ['# CNN_FEATURES_SELECTION\n', 'SYMBOL = ' + repr(symbol) + '\n', 'TPO_POINT = ' + repr(point) + '\n', 'AUTO_CUBIC = ' + repr(auto_cubic == '1') + '\n', 'ADR_MULTIPLIER = ' + repr(adr_multiplier) + '\n', 'ROUND_TRIP_COST_PRICE = ' + repr(round_trip_cost) + '\n', 'AMT_SESSION_START_UTC_HOUR = ' + repr(amt_session) + '\n', 'AMT_IB_MINUTES = ' + repr(amt_ib) + '\n', 'FEATURES = ' + repr(selected) + '\n', "print('Symbol:', SYMBOL, '| TPO point:', TPO_POINT, '| Features:', ', '.join(FEATURES), '| Auto Cubic:', AUTO_CUBIC, '| ADR multiplier:', ADR_MULTIPLIER, '| AMT session:', AMT_SESSION_START_UTC_HOUR, ':00 UTC | Initial Balance:', AMT_IB_MINUTES, 'min | assumed round-trip cost:', ROUND_TRIP_COST_PRICE)\n"]
+                        cell['source'] = ['# CNN_FEATURES_SELECTION\n', 'SYMBOL = ' + repr(symbol) + '\n', 'TPO_POINT = ' + repr(point) + '\n', 'AMT_ROW_SIZE = TPO_POINT * 50\n', 'AUTO_CUBIC = ' + repr(auto_cubic == '1') + '\n', 'ADR_MULTIPLIER = ' + repr(adr_multiplier) + '\n', 'ROUND_TRIP_COST_PRICE = ' + repr(round_trip_cost) + '\n', 'AMT_SESSION_START_UTC_HOUR = ' + repr(amt_session) + '\n', 'AMT_IB_MINUTES = ' + repr(amt_ib) + '\n', 'FEATURES = ' + repr(selected) + '\n', "print('Symbol:', SYMBOL, '| TPO point:', TPO_POINT, '| Features:', ', '.join(FEATURES), '| Auto Cubic:', AUTO_CUBIC, '| ADR multiplier:', ADR_MULTIPLIER, '| AMT row size:', AMT_ROW_SIZE, '| AMT session:', AMT_SESSION_START_UTC_HOUR, ':00 UTC | Initial Balance:', AMT_IB_MINUTES, 'min | assumed round-trip cost:', ROUND_TRIP_COST_PRICE)\n"]
                         found_features = True
                 if not found_history or not found_features:
                     raise ValueError("History input cell not found in Colab notebook")
