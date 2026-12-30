@@ -81,7 +81,6 @@
   trainingInfo.textContent='Current symbol · M15 · 32-bar input · 20-bar future close · label threshold uses prior UTC-day ADR plus the assumed round-trip cost below. AMT adds causal TPO value-area and Initial Balance channels with availability masks, using the settings above. K-means is optional and adds four one-hot channels. The research P&L uses next-open entry and a 20-bar close exit; it does not simulate take-profit, stop-loss, lots or exact fills. Train in Colab and import the new model; the existing model is unchanged.';
   const historyInfo=cnnControls.querySelector('[data-history-info]'),learningPanel=cnnControls.querySelector('[data-learning]');
   const amtConfig=cnnControls.querySelector('[data-amt-config]'),amtSessionInput=cnnControls.querySelector('[data-amt-session]'),amtIbInput=cnnControls.querySelector('[data-amt-ib]'),amtPreviewButton=cnnControls.querySelector('[data-amt-preview]'),amtPreviewResult=cnnControls.querySelector('[data-amt-preview-result]');
-  const amtChartButton=document.createElement('button');amtChartButton.type='button';amtChartButton.className='settings-btn';amtChartButton.textContent='Show AMT on chart';amtChartButton.setAttribute('aria-pressed','false');amtPreviewButton.after(amtChartButton);
   for(let hour=0;hour<24;hour++){const option=document.createElement('option');option.value=String(hour);option.textContent=String(hour).padStart(2,'0')+':00';if(hour===1)option.selected=true;amtSessionInput.append(option);}
   let historyRequestId=0;
   async function refreshTrainingHistory(){
@@ -123,21 +122,6 @@
     try{const response=await fetch('/api/amt-learning/levels?'+new URLSearchParams({symbol,session:String(session),ib:String(ib)})),result=await response.json();if(!response.ok)throw Error(result.error||'AMT preview unavailable.');renderAmtPreview(result);}
     catch(error){amtPreviewResult.textContent='AMT preview unavailable: '+error.message;}
     finally{amtPreviewButton.disabled=false;}
-  };
-  amtChartButton.onclick=async()=>{
-    if(amtChartButton.getAttribute('aria-pressed')==='true'){
-      window.amtChart?.hide();amtChartButton.setAttribute('aria-pressed','false');amtChartButton.textContent='Show AMT on chart';return;
-    }
-    if(!symbol||timeframe.toUpperCase()!=='M15'){amtPreviewResult.textContent='AMT chart levels require an M15 symbol.';return;}
-    const session=Number(amtSessionInput.value),ib=Number(amtIbInput.value);
-    amtChartButton.disabled=true;amtPreviewResult.textContent='Adding AMT levels to the chart...';
-    try{
-      if(!window.amtChart)throw Error('AMT chart layer is not available. Restart the dashboard and refresh the page.');
-      const shown=await window.amtChart.show(session,ib);
-      if(!shown)throw Error('AMT levels could not be loaded for these settings.');
-      amtChartButton.setAttribute('aria-pressed','true');amtChartButton.textContent='Hide AMT from chart';amtPreviewResult.textContent='AMT levels are shown on the chart with the selected session settings.';
-    }catch(error){amtPreviewResult.textContent=error.message;}
-    finally{amtChartButton.disabled=false;}
   };
   const adrControl=document.createElement('label');adrControl.style.cssText='display:block;margin:6px 0;color:#e3eeff';adrControl.innerHTML='Label threshold (% of ADR): <input data-adr-percent type="number" min="1" max="200" step="1" value="10" style="width:60px"> <span title="A smaller threshold creates fewer Neutral labels; it does not guarantee predictions or profits.">ⓘ</span>';trainingInfo.after(adrControl);
   const tradeCostControl=document.createElement('label');tradeCostControl.style.cssText='display:block;margin:6px 0;color:#e3eeff';tradeCostControl.innerHTML='Assumed round-trip cost (price units): <input data-round-trip-cost type="number" min="0" max="1000" step="0.01" value="0.30" style="width:72px"> <span title="Approximate spread, commission and slippage converted to the symbol quote-price units. Adjust it to your broker; it is not a fill model.">ⓘ</span>';adrControl.after(tradeCostControl);
@@ -775,5 +759,5 @@
   wrapper.addEventListener('pointermove',event=>{if(!drag)return;const rect=host.getBoundingClientRect(),bars=ndsChartView.getDisplayContext().bars,positions=bars.map((bar,index)=>({index,x:chart.timeScale().timeToCoordinate(bar.time)})).filter(point=>point.x!=null);if(!positions.length)return;const nearest=x=>positions.reduce((best,point)=>Math.abs(point.x-x)<Math.abs(best.x-x)?point:best,positions[0]).index;start=drag.start+nearest(event.clientX-rect.left)-nearest(drag.x);draw();event.preventDefault();event.stopImmediatePropagation();},true);
   const finish=event=>{if(!drag)return;const moved=start!==drag.start;drag=null;if(wrapper.hasPointerCapture(event.pointerId))wrapper.releasePointerCapture(event.pointerId);event.preventDefault();event.stopImmediatePropagation();if(event.type==='pointerup'&&moved&&cnnWindowVisible)updateManualWindow();};wrapper.addEventListener('pointerup',finish,true);wrapper.addEventListener('pointercancel',finish,true);
   new ResizeObserver(()=>{if(active)draw();}).observe(host);
-  window.gasfView={toggle,toggleCnn,refresh(){if(active)draw();},getActiveModel(){return modelChoice.value;},update(sym,tf){const changed=symbol!==sym;if(changed||timeframe!==tf)start=null;symbol=sym;timeframe=tf;if(changed){const choice=savedModelChoice(sym);modelChoice.value=(choice==='legacy'||choice==='selected')?choice:(sym.toUpperCase()==='XAUUSD'?'legacy':'selected');symbolPoint=null;researchCache=null;similarResult.replaceChildren();similarCharts.replaceChildren();trainingExamples.querySelector('[data-training-examples]').replaceChildren();setCnnLive(false);loadSymbolModel(sym);fetch('/api/symbol-point?'+new URLSearchParams({symbol:sym})).then(response=>response.ok?response.json():null).then(result=>{if(symbol===sym){symbolPoint=result?.point||null;if(active)draw();}}).catch(()=>{});if(learningPanel.open)refreshTrainingHistory();}if(active)draw();}};
+  window.gasfView={toggle,toggleCnn,refresh(){if(active)draw();},getActiveModel(){return modelChoice.value;},getAmtSettings(){return [Number(amtSessionInput.value)||1,Number(amtIbInput.value)||60];},update(sym,tf){const changed=symbol!==sym;if(changed||timeframe!==tf)start=null;symbol=sym;timeframe=tf;if(changed){const choice=savedModelChoice(sym);modelChoice.value=(choice==='legacy'||choice==='selected')?choice:(sym.toUpperCase()==='XAUUSD'?'legacy':'selected');symbolPoint=null;researchCache=null;similarResult.replaceChildren();similarCharts.replaceChildren();trainingExamples.querySelector('[data-training-examples]').replaceChildren();setCnnLive(false);loadSymbolModel(sym);fetch('/api/symbol-point?'+new URLSearchParams({symbol:sym})).then(response=>response.ok?response.json():null).then(result=>{if(symbol===sym){symbolPoint=result?.point||null;if(active)draw();}}).catch(()=>{});if(learningPanel.open)refreshTrainingHistory();}if(active)draw();}};
 })();
