@@ -32,7 +32,7 @@
     const rows = data.profile_rows || [];
     if (!rows.length) return;
     const maxCount = Math.max(1, ...rows.map(row => row.count));
-    const x = Math.max(8, width - 285);
+    const x = 8;
     context.font = 'bold 10px Segoe UI';
     context.fillStyle = '#48c5ee';
     context.fillText('TPO · ' + data.symbol, x, 18);
@@ -44,6 +44,22 @@
       const barWidth = Math.max(2, 68 * row.count / maxCount);
       context.fillStyle = row.is_poc ? 'rgba(255,189,53,.92)' : row.in_value_area ? 'rgba(135,205,235,.72)' : 'rgba(90,110,130,.55)';
       context.fillRect(x, y - barHeight / 2, barWidth, barHeight);
+    }
+    const poc = data.levels?.find(item => item.name === 'POC');
+    if (poc) {
+      const y = cSeries.priceToCoordinate(poc.value);
+      if (y !== null && y >= 18 && y <= height - 18) {
+        const precision = Math.max(0, Math.min(8, Math.ceil(-Math.log10(data.price_row_size))));
+        const label = `TPO POC ${poc.value.toFixed(precision)}`;
+        context.font = '10px Segoe UI';
+        const labelWidth = context.measureText(label).width + 10;
+        context.fillStyle = 'rgba(10,16,24,.88)';
+        context.fillRect(x + 70, y - 9, labelWidth, 18);
+        context.strokeStyle = '#ffbd35';
+        context.strokeRect(x + 70, y - 9, labelWidth, 18);
+        context.fillStyle = '#ffe09a';
+        context.fillText(label, x + 75, y + 4);
+      }
     }
   }
 
