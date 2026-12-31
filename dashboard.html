@@ -254,6 +254,10 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
         <button class="settings-btn sp-header-cancel" onclick="closeSettings()">Cancel</button>
       </div>
       <div class="sp-group">
+        <div class="sp-group-title">LANGUAGE</div>
+        <div class="sp-row"><label class="sp-lbl" for="sLanguage">Interface language</label><select class="sp-ctrl" id="sLanguage" onchange="cnnLanguage.set(this.value)"><option value="en">English</option><option value="fa">Persian</option></select></div>
+      </div>
+      <div class="sp-group">
         <div class="sp-group-title">THEME / COLORS</div>
         <div class="sp-row"><span class="sp-lbl">Background</span><input type="color" class="sp-ctrl" id="sBg" value="#070707"></div>
         <div class="sp-row"><span class="sp-lbl">Up Candle</span><input type="color" class="sp-ctrl" id="sUp" value="#00A693"></div>
@@ -533,6 +537,7 @@ function playBeep(force = false) {
 }
 
 function openSettings() {
+  document.getElementById("sLanguage").value = window.cnnLanguage?.get() || "en";
   document.getElementById("sBg").value = settings.bg;
   document.getElementById("sUp").value = settings.up;
   document.getElementById("sDn").value = settings.dn;
@@ -587,6 +592,7 @@ try {
 }
 statusTimer = setInterval(loadStatus, dashConfig.interval);
 </script>
+<script src="/language.js?v=1"></script>
 <script src="/chart_drawing_tools.js?v=20261210-clean"></script>
 <script src="/nds_debug.js?v=20261205"></script>
 <script src="/murrey_math.js?v=20261219-2"></script>

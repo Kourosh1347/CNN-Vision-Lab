@@ -71,6 +71,7 @@ TIMEFRAMES = [
 ]
 
 STATIC_JS_ROUTES = {
+    "/language.js",
     "/renko_chart.js",
     "/chart_drawing_tools.js",
     "/nds_debug.js",
