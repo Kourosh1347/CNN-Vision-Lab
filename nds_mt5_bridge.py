@@ -34,6 +34,8 @@ STATE_LOCK = threading.RLock()
 HISTORY_DOWNLOAD = HistoryDownloadService(mt5, os.path.join(_DIR, "history"), mt5_lock=MT5_LOCK)
 AMT_SERVICE = None
 AMT_SERVICE_LOCK = threading.Lock()
+OUTCOME_SERVICE = None
+OUTCOME_SERVICE_LOCK = threading.Lock()
 SETTINGS_FILE = os.path.join(_DIR, "nds_dashboard_settings.json")
 PORT = int(os.environ.get("CNN_VISION_PORT", "8083"))
 UPDATE_SEC = 10
@@ -86,6 +88,7 @@ STATIC_JS_ROUTES = {
     "/amt_learning.js",
     "/amt_chart.js",
     "/market_kmeans.js",
+    "/market_outcomes.js",
 }
 
 
@@ -96,6 +99,15 @@ def get_amt_service():
             from amt_learning import AMTLearningService
             AMT_SERVICE = AMTLearningService(HISTORY_DOWNLOAD, os.path.join(_DIR, "history"))
         return AMT_SERVICE
+
+
+def get_outcome_service():
+    global OUTCOME_SERVICE
+    with OUTCOME_SERVICE_LOCK:
+        if OUTCOME_SERVICE is None:
+            from market_outcomes import OutcomeService
+            OUTCOME_SERVICE = OutcomeService(os.path.join(_DIR, 'history'))
+        return OUTCOME_SERVICE
 
 GLOBAL_STATUS = {}
 GLOBAL_CANDLES = {}
@@ -234,6 +246,55 @@ class APIServer(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path == '/api/market-outcomes/spec':
+            try:
+                import csv
+                symbol = urllib.parse.parse_qs(parsed.query).get('symbol', [''])[0].strip()
+                if not symbol or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
+                    raise ValueError('Select a valid broker symbol.')
+                with MT5_LOCK:
+                    info = mt5.symbol_info(symbol)
+                    account = mt5.account_info()
+                if info and info.point and info.trade_tick_size:
+                    spec = {'point': float(info.point), 'digits': int(info.digits),
+                            'tick_size': float(info.trade_tick_size), 'tick_value': float(info.trade_tick_value),
+                            'currency': str(account.currency) if account else '', 'source': 'broker'}
+                else:
+                    with open(Path(_DIR, 'history', 'symbol_specs.csv'), encoding='utf-8-sig', newline='') as source:
+                        row = next((item for item in csv.DictReader(source) if symbol.casefold() in (item.get('symbol', '').casefold(), item.get('broker_symbol', '').casefold())), None)
+                    if not row:
+                        raise ValueError(f'{symbol} broker specifications are unavailable.')
+                    spec = {'point': float(row['point']), 'digits': int(row['digits']),
+                            'tick_size': float(row['tick_size']), 'tick_value': float(row['tick_value']),
+                            'currency': '', 'source': 'saved'}
+                spec['suggested_pip_size'] = spec['point'] * (10 if spec['digits'] in (3, 5) else 1)
+                self._send_json(spec, 200, allow_nan=False)
+            except Exception as error:
+                self._send_json({'error': str(error)}, 503)
+            return
+
+        if path == '/api/market-outcomes/status':
+            self._send_json(get_outcome_service().status(), 200, allow_nan=False)
+            return
+
+        if path == '/api/market-outcomes/live':
+            try:
+                symbol = urllib.parse.parse_qs(parsed.query).get('symbol', [''])[0].strip()
+                state = get_outcome_service().status()
+                if not state.get('result') or state['result']['symbol'].casefold() != symbol.casefold():
+                    raise ValueError('Train the outcome model for the selected chart symbol first.')
+                with MT5_LOCK:
+                    terminal = mt5.terminal_info()
+                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M15, 1, 800) if terminal and terminal.connected else None
+                if rates is None or len(rates) == 0:
+                    raise ValueError(f'MT5 is disconnected or {symbol} M15 candles are unavailable.')
+                result = get_outcome_service().live(rates)
+                result['age_seconds'] = max(0, int(time.time()) - result['latest_time'] - 900)
+                self._send_json(result, 200, allow_nan=False)
+            except Exception as error:
+                self._send_json({'error': str(error)}, 400, allow_nan=False)
+            return
+
         if path == "/api/amt-learning/status":
             try:
                 self._send_json(get_amt_service().status(), 200, allow_nan=False)
@@ -246,7 +307,7 @@ class APIServer(BaseHTTPRequestHandler):
                 from amt_learning import latest_levels
                 query = urllib.parse.parse_qs(parsed.query)
                 symbol = query.get('symbol', ['XAUUSD'])[0].strip()
-                session = int(query.get('session', ['1'])[0])
+                session_value = query.get('session', ['1'])[0]
                 ib = int(query.get('ib', ['60'])[0])
                 from gasf_similar import history_path
                 try:
@@ -268,8 +329,27 @@ class APIServer(BaseHTTPRequestHandler):
                             time.sleep(0.5)
                     else:
                         raise TimeoutError(f'Timed out while downloading {symbol} M15 history from MetaTrader 5.')
+                recommendation = None
+                if session_value == 'auto':
+                    report_path = Path(_DIR, 'history', 'amt_learning_report_' + urllib.parse.quote(symbol.upper(), safe='') + '.json')
+                    if not report_path.is_file() and symbol.upper() == 'XAUUSD':
+                        report_path = Path(_DIR, 'history', 'amt_learning_report.json')
+                    if report_path.is_file():
+                        try:
+                            report = json.loads(report_path.read_text(encoding='utf-8'))
+                            recommendation = report.get('session_recommendation')
+                        except (OSError, ValueError, TypeError):
+                            recommendation = None
+                    session = int(recommendation['best_session_start_utc_hour']) if recommendation else 1
+                    if recommendation and 'ib_minutes' in recommendation:
+                        ib = int(recommendation['ib_minutes'])
+                else:
+                    session = int(session_value)
                 point = broker_point(symbol, required=True)
-                self._send_json(latest_levels(data_path, session, ib, symbol=symbol, row_size=point * 50), 200, allow_nan=False)
+                result = latest_levels(data_path, session, ib, symbol=symbol, row_size=point * 50)
+                result['session_recommendation'] = recommendation
+                result['recommendation_available'] = bool(recommendation)
+                self._send_json(result, 200, allow_nan=False)
             except Exception as error:
                 self._send_json({"error": str(error)}, 400)
             return
@@ -732,6 +812,20 @@ class APIServer(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path == '/api/market-outcomes':
+            try:
+                payload = self._check_post_json(4096)
+                if not isinstance(payload, dict):
+                    raise ValueError('Invalid request.')
+                symbol = payload.get('symbol', '')
+                if not isinstance(symbol, str) or not symbol.strip():
+                    raise ValueError('Select a valid broker symbol.')
+                payload['row_size'] = broker_point(symbol.strip(), required=True) * 50
+                self._send_json(get_outcome_service().start(payload, symbol.strip()), 200, allow_nan=False)
+            except (ValueError, TypeError, OverflowError) as error:
+                self._send_json({'error': str(error)}, 400)
+            return
+
         if path == "/api/amt-learning":
             try:
                 payload = self._check_post_json(4096)
@@ -739,9 +833,12 @@ class APIServer(BaseHTTPRequestHandler):
                     raise ValueError("Invalid request.")
                 session = payload.get('session_start_utc_hour', 1)
                 ib = payload.get('ib_minutes', 60)
-                if type(session) is not int or type(ib) is not int:
-                    raise ValueError('Session and IB must be integers.')
-                self._send_json(get_amt_service().start(payload.get('symbol', 'XAUUSD'), session, ib), 200)
+                if (type(session) is not int and session != 'auto') or type(ib) is not int:
+                    raise ValueError('Session must be an hour or auto, and IB must be an integer.')
+                symbol = payload.get('symbol', '')
+                if not isinstance(symbol, str) or not symbol.strip():
+                    raise ValueError('Select a valid broker symbol.')
+                self._send_json(get_amt_service().start(symbol.strip(), session, ib, row_size=broker_point(symbol.strip(), required=True) * 50), 200)
             except Exception as error:
                 self._send_json({"error": str(error)}, 400)
             return
@@ -912,7 +1009,10 @@ def scan_all():
                     "point": point_size,
                     "pip_size": pip_size,
                 }
-                temp_status[sym][tf_label] = {"bars": len(candles)}
+                temp_status[sym][tf_label] = {
+                    "bars": len(candles),
+                    "last_bar_time": candles[-1]["time"] if candles else None,
+                }
                 candle_count += 1
             else:
                 with STATE_LOCK:

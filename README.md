@@ -19,6 +19,10 @@ These experiments do not establish trading profitability. The P&L simulation use
 
 See [README_FA.md](README_FA.md) for the Persian project guide and [RESEARCH_AUDIT_FA.md](RESEARCH_AUDIT_FA.md) for methodology and limitations.
 
+The expanded Persian article is available in [CNN_Vision_Lab_Full_Article_FA_UPDATED.md](CNN_Vision_Lab_Full_Article_FA_UPDATED.md).
+
+The updated English research article is available as [Markdown](CNN_Vision_Lab_Research_Article_EN.md) and [PDF](CNN_Vision_Lab_Research_Article_EN.pdf).
+
 ## Local data and models
 
 Market-history CSVs, experiment outputs, trained model files, local samples, and the Python environment are intentionally excluded from Git. Download history from MT5 and train or import models separately on each machine.

@@ -8,6 +8,14 @@
   panel.style.cssText = 'position:fixed;right:18px;bottom:76px;z-index:1200;width:min(430px,calc(100vw - 28px));max-height:75vh;overflow:auto;background:#142238;color:#e7efff;border:1px solid #6c8bb3;border-radius:9px;box-shadow:0 10px 32px #0009;font:13px sans-serif';
   panel.innerHTML = '<div style="position:sticky;top:0;background:#24334a;padding:9px;display:flex;justify-content:space-between;align-items:center"><strong>K-means · Market Regimes</strong><button type="button" class="settings-btn" data-close>×</button></div><div style="padding:10px;display:grid;gap:9px"><div style="color:#b8c9de">Groups recent candles by Cubic slope, return, range, candle body and relative tick volume.</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label>K <select data-k><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label><label>Lookback <input data-lookback type="number" min="100" max="3000" step="50" value="500" style="width:76px"></label><button type="button" class="settings-btn" data-run>Cluster candles</button></div><div data-status role="status" style="color:#b8c9de">Choose a symbol and timeframe, then run clustering.</div><div data-results></div><div style="color:#aebdd0;font-size:11px;line-height:1.45">Cluster IDs are recalculated each run. They describe similarity and are not buy/sell signals. Cubic slope is fitted using closed candles only.</div></div>';
   document.body.append(panel);
+  window.makeChartPanelDraggable?.(panel, panel.firstElementChild);
+  panel.querySelectorAll('select option').forEach(option => { option.value = option.textContent; });
+  const outcomes = document.createElement('button');
+  outcomes.type = 'button';
+  outcomes.className = 'settings-btn';
+  outcomes.textContent = window.cnnLanguage?.get() === 'fa' ? 'آموزش و نتایج تاریخی' : 'Train historical outcomes';
+  outcomes.addEventListener('click', () => window.marketOutcomes?.open());
+  panel.querySelector('[data-run]').after(outcomes);
 
   const kInput = panel.querySelector('[data-k]');
   const lookbackInput = panel.querySelector('[data-lookback]');

@@ -1,9 +1,9 @@
 (() => {
   let visible = false;
-  let priceLines = [];
   let currentLevels = null;
   let currentSession = 1;
   let currentIb = 60;
+  let refreshSequence = 0;
   const button = () => document.getElementById('btnAmtChart') || document.getElementById('btnAmtView');
   let profileCanvas = null;
   let subscribedChart = null;
@@ -19,8 +19,11 @@
     }
     const width = wrap.clientWidth, height = wrap.clientHeight;
     const ratio = window.devicePixelRatio || 1;
-    profileCanvas.width = Math.round(width * ratio);
-    profileCanvas.height = Math.round(height * ratio);
+    const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
+    if (profileCanvas.width !== pixelWidth || profileCanvas.height !== pixelHeight) {
+      profileCanvas.width = pixelWidth;
+      profileCanvas.height = pixelHeight;
+    }
     const context = profileCanvas.getContext('2d');
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
@@ -29,110 +32,59 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(() => drawTpo());
       window.addEventListener('resize', () => drawTpo());
     }
+    if (data.symbol !== selSym || !data.profile_rows?.length) return;
+    const timeScale = chart.timeScale();
+    const sessionX = timeScale.timeToCoordinate(data.session_start_utc) ?? timeScale.timeToCoordinate(data.last_closed_bar_utc);
+    if (!Number.isFinite(sessionX)) return;
     const rows = data.profile_rows || [];
     if (!rows.length) return;
     const maxCount = Math.max(1, ...rows.map(row => row.count));
-    const x = 8;
+    const x = Math.max(8, Math.min(width - 8, sessionX));
+    const direction = x > width - 120 ? -1 : 1;
+    const profileWidth = 82;
     context.font = 'bold 10px Segoe UI';
     context.fillStyle = '#48c5ee';
-    context.fillText('TPO · ' + data.symbol, x, 18);
+    context.textAlign = direction > 0 ? 'left' : 'right';
+    const learnedHour = data.session_recommendation?.best_session_start_utc_hour;
+    const persian = window.cnnLanguage?.get() === 'fa';
+    const hour = String(learnedHour).padStart(2, '0');
+    const heading = data.recommendation_available && Number.isInteger(learnedHour)
+      ? (persian ? `نامزد AMT ${hour}:00 UTC · ${data.symbol}` : `AMT candidate ${hour}:00 UTC · ${data.symbol}`)
+      : (persian ? `نمایهٔ TPO · ${data.symbol} · برای پیشنهاد زمان جلسه، یادگیری AMT را اجرا کنید` : `TPO profile · ${data.symbol} · run AMT learning for a session suggestion`);
+    context.fillText(heading, x + direction * 5, 18);
     for (const row of rows) {
       const y = cSeries.priceToCoordinate(row.price);
       if (y === null || y < 22 || y > height) continue;
       const half = Math.abs(cSeries.priceToCoordinate(row.price + data.price_row_size / 2) - cSeries.priceToCoordinate(row.price - data.price_row_size / 2));
       const barHeight = Math.max(2, Math.min(12, Number.isFinite(half) ? half - 1 : 3));
-      const barWidth = Math.max(2, 68 * row.count / maxCount);
+      const barWidth = Math.max(2, profileWidth * row.count / maxCount);
       context.fillStyle = row.is_poc ? 'rgba(255,189,53,.92)' : row.in_value_area ? 'rgba(135,205,235,.72)' : 'rgba(90,110,130,.55)';
-      context.fillRect(x, y - barHeight / 2, barWidth, barHeight);
+      context.fillRect(direction > 0 ? x : x - barWidth, y - barHeight / 2, barWidth, barHeight);
     }
-    const poc = data.levels?.find(item => item.name === 'POC');
-    if (poc) {
-      const y = cSeries.priceToCoordinate(poc.value);
-      if (y !== null && y >= 18 && y <= height - 18) {
-        const precision = Math.max(0, Math.min(8, Math.ceil(-Math.log10(data.price_row_size))));
-        const label = `TPO POC ${poc.value.toFixed(precision)}`;
-        context.font = '10px Segoe UI';
-        const labelWidth = context.measureText(label).width + 10;
-        context.fillStyle = 'rgba(10,16,24,.88)';
-        context.fillRect(x + 70, y - 9, labelWidth, 18);
-        context.strokeStyle = '#ffbd35';
-        context.strokeRect(x + 70, y - 9, labelWidth, 18);
-        context.fillStyle = '#ffe09a';
-        context.fillText(label, x + 75, y + 4);
-      }
+    context.font = 'bold 9px Segoe UI';
+    for (const item of data.levels || []) {
+      const y = cSeries.priceToCoordinate(item.value);
+      if (y === null || y < 12 || y > height - 12) continue;
+      let name = item.name.split(' · ')[0];
+      if (persian) name = ({'IB HIGH':'IB سقف','IB LOW':'IB کف'})[name] || name;
+      const label = `${name} ${item.value.toFixed(Math.max(0, Math.min(8, Math.ceil(-Math.log10(data.price_row_size)))))}`;
+      const labelX = direction > 0 ? x + profileWidth + 7 : x - profileWidth - 7;
+      context.textAlign = direction > 0 ? 'left' : 'right';
+      const labelWidth = context.measureText(label).width + 8;
+      context.fillStyle = 'rgba(10,16,24,.9)';
+      context.fillRect(direction > 0 ? labelX : labelX - labelWidth, y - 8, labelWidth, 16);
+      context.fillStyle = item.color || '#dce6f2';
+      context.fillText(label, labelX + (direction > 0 ? 4 : -4), y + 3);
     }
   }
 
   const style = document.createElement('style');
-  style.textContent = `.amt-chart-legend{position:absolute;z-index:20;right:10px;top:10px;width:190px;max-height:75vh;overflow:hidden;padding:8px 10px;border:1px solid #31526b;border-radius:5px;background:rgba(10,16,24,.94);color:#e7f1fa;font:11px 'Segoe UI',sans-serif;line-height:1.45;pointer-events:none}.amt-chart-legend[hidden]{display:none}.amt-profile-title{color:#36c0ed;font-weight:700}.amt-profile-shape{color:#c895ff;margin:3px 0 6px}.amt-profile-rows{display:flex;flex-direction:column;overflow:hidden;max-height:250px;border-left:1px solid #4a5c6d;padding-left:4px}.amt-profile-row{height:3px;min-height:3px;display:flex;align-items:center}.amt-profile-bar{height:2px;min-width:1px}.amt-level-summary{margin-top:6px;color:#d2deea;font-size:10px;white-space:pre-line}`;
+  style.textContent = `.amt-tpo-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}`;
   document.head.append(style);
 
-  function legend() {
-    let node = document.getElementById('amt-chart-legend');
-    if (!node) {
-      node = document.createElement('div');
-      node.id = 'amt-chart-legend';
-      node.className = 'amt-chart-legend';
-      node.hidden = true;
-      document.querySelector('.chart-wrap')?.append(node);
-    }
-    return node;
-  }
-
-  function clearLines() {
-    if (typeof cSeries !== 'undefined' && cSeries) {
-      for (const line of priceLines) {
-        try { cSeries.removePriceLine(line); } catch (_) { /* chart series was rebuilt */ }
-      }
-    }
-    priceLines = [];
-  }
-
   function renderLevels(data) {
-    clearLines();
     if (!data || typeof cSeries === 'undefined' || !cSeries) return;
     currentLevels = data;
-    for (const item of data.levels) {
-      priceLines.push(cSeries.createPriceLine({
-        price: item.value,
-        color: item.color,
-        lineWidth: item.name === 'POC' ? 2 : 1,
-        lineStyle: item.name === 'POC' ? LightweightCharts.LineStyle.Solid : LightweightCharts.LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: `AMT ${item.name}`
-      }));
-    }
-    const card = legend();
-    card.replaceChildren();
-    const title = document.createElement('div');
-    title.className = 'amt-profile-title';
-    title.textContent = `TPO PROFILE · ${data.symbol} M15`;
-    card.append(title);
-    const shape = document.createElement('div');
-    shape.className = 'amt-profile-shape';
-    shape.textContent = `PROFILE · ${data.profile_shape}`;
-    card.append(shape);
-    const rows = document.createElement('div');
-    rows.className = 'amt-profile-rows';
-    const maxCount = Math.max(1, ...data.profile_rows.map(row => row.count));
-    for (const row of [...data.profile_rows].reverse()) {
-      const line = document.createElement('div');
-      line.className = 'amt-profile-row';
-      const bar = document.createElement('span');
-      bar.className = 'amt-profile-bar';
-      bar.style.width = `${Math.max(2, 92 * row.count / maxCount)}px`;
-      bar.style.background = row.is_poc ? '#ffbd35' : row.in_value_area ? '#e6f3fb' : '#566373';
-      line.append(bar);
-      rows.append(line);
-    }
-    card.append(rows);
-    const precision = Math.max(0, Math.min(8, Math.ceil(-Math.log10(data.price_row_size))));
-    const lines = data.levels.map(item => `${item.name}: ${item.value.toFixed(precision)}`).join('\n');
-    const summary = document.createElement('div');
-    summary.className = 'amt-level-summary';
-    summary.textContent = `${lines}\nLast saved bar: ${new Date(data.last_closed_bar_utc * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nIB ${data.ib_ready ? 'ready' : 'not complete'} · 70% VA is TPO coverage, not probability`;
-    card.append(summary);
-    card.hidden = false;
     drawTpo(data);
     button()?.setAttribute('aria-pressed', 'true');
     if (button()) button().textContent = 'Hide AMT';
@@ -142,28 +94,30 @@
     if (!visible || !selSym || selTf !== 'M15') return;
     currentSession = session;
     currentIb = ib;
+    const request = ++refreshSequence;
+    const requestedSymbol = selSym;
     try {
       const response = await fetch(`/api/amt-learning/levels?symbol=${encodeURIComponent(selSym)}&session=${session}&ib=${ib}&_=${Date.now()}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AMT levels are not available');
-      if (!visible || selTf !== 'M15') return;
+      if (request !== refreshSequence || !visible || selSym !== requestedSymbol || selTf !== 'M15') return;
       renderLevels(data);
     } catch (error) {
-      visible = false;
-      clearLines();
-      if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
-      button()?.setAttribute('aria-pressed', 'false');
-      if (button()) button().textContent = 'AMT on chart';
-      legend().textContent = `AMT overlay unavailable\n${error.message}`;
-      legend().hidden = false;
+      if (request === refreshSequence) {
+        console.warn('AMT chart refresh:', error);
+        if (!currentLevels) {
+          visible = false;
+          button()?.setAttribute('aria-pressed', 'false');
+          if (button()) button().textContent = 'AMT on chart';
+        }
+      }
     }
   }
 
   function hide() {
+    refreshSequence++;
     visible = false;
-    clearLines();
     if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
-    legend().hidden = true;
     button()?.setAttribute('aria-pressed', 'false');
     if (button()) button().textContent = 'AMT on chart';
     return false;
@@ -175,7 +129,6 @@
       return false;
     }
     visible = true;
-    clearLines();
     currentLevels = null;
     if (button()) button().disabled = true;
     try { await refresh(session, ib); return !!currentLevels; }
@@ -186,19 +139,22 @@
     return visible ? hide() : show(session, ib);
   }
 
-  function update(symbol, timeframe) {
+  function update(symbol, timeframe, lastBarTime = null) {
     if (!visible) return;
     if (timeframe !== 'M15') {
+      refreshSequence++;
       visible = false;
-      clearLines();
       if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
-      legend().hidden = true;
       button()?.setAttribute('aria-pressed', 'false');
       if (button()) button().textContent = 'AMT on chart';
     } else {
-      clearLines();
+      if (currentLevels?.symbol === symbol) {
+        drawTpo(currentLevels);
+        if (Number.isFinite(lastBarTime) && lastBarTime > currentLevels.last_closed_bar_utc) refresh(currentSession, currentIb);
+        return;
+      }
+      refreshSequence++;
       if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
-      legend().hidden = true;
       currentLevels = null;
       refresh(currentSession, currentIb);
     }

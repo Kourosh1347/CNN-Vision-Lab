@@ -46,6 +46,7 @@ const goaPanel = (() => {
         <div class="goa-note">مرحلهٔ بعدی: متخصص‌ها، هدف دامنه و بهینه‌سازی سود و ضرر هنوز در این نوت‌بوک اجرا نمی‌شوند. نتیجه سود یا مدل لایو نیست. تاریخچه داخل نوت‌بوک قرار می‌گیرد؛ با بارگذاری آن در Colab داده به Google ارسال می‌شود.</div>
       </div>`;
     document.body.appendChild(panel);
+    window.makeChartPanelDraggable?.(panel, panel.querySelector('header'));
     panel.querySelector('.goa-close').onclick = toggle;
     panel.querySelector('#goaDownload').onclick = download;
     goaReport.mount(panel.querySelector('#goaReportHost'), current);

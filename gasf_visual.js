@@ -28,6 +28,7 @@
     <div style="color:#aebdd0">Historical labels use future candle closes. Renko is for display only: bricks use candle closes and a fixed box of ATR(14) at the input end; intrabar paths are estimated. GASF, labels and CNN inputs remain candles. This is not model training, a trading backtest or a live prediction. No costs are included.</div>
     </div>`;
   panel.id='gasfVisualPanel';document.body.append(panel);
+  window.makeChartPanelDraggable?.(panel, panel.querySelector('header'));
   panel.querySelector('[data-feature-info]').textContent='Labels: 20% of ADR from 20 prior observed UTC days. GASF normalization uses simple ATR14 × 3; POC uses estimated tick volume; TPO uses 30-minute brackets and the symbol’s broker point. Renko is display only. CNN comparison uses the model selected in GASF.';
   const el=name=>panel.querySelector('[data-'+name+']');
   const inputs={close:['Close',bar=>bar.close],upper:['Upper wick',bar=>bar.high-Math.max(bar.open,bar.close)],lower:['Lower wick',bar=>Math.min(bar.open,bar.close)-bar.low],body:['Body',bar=>Math.abs(bar.close-bar.open)],open:['Open',bar=>bar.open],high:['High',bar=>bar.high],low:['Low',bar=>bar.low],volume:['Tick volume',bar=>bar.volume],poc:['Daily volume POC',()=>NaN],tpo:['Daily TPO POC',()=>NaN],ob:['Nearest OB',()=>NaN],pocMask:['Volume POC available',()=>NaN],tpoMask:['TPO POC available',()=>NaN],obMask:['OB available',()=>NaN]};

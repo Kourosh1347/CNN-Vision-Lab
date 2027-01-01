@@ -59,8 +59,9 @@
   const panel = document.createElement('div');
   panel.hidden = true;
   panel.style.cssText = 'position:absolute;right:82px;top:210px;z-index:20;background:#171326;border:1px solid #68c8ff;border-radius:6px;color:#eee;padding:8px;font:12px sans-serif;max-width:320px';
-  panel.innerHTML = '<strong style="color:#8bd7ff">Murrey Math — experimental</strong><div style="margin:7px 0">Frame <select data-frame><option>16</option><option selected>32</option><option>64</option></select> closed candles <button class="settings-btn" data-selection>Use GASF window: Off</button></div><div data-status style="color:#d2e4f7;white-space:pre-line"></div><div style="color:#aebdd0;margin-top:6px">High/low includes wicks. Lines are a snapshot; time boundaries show the selected candle frame. Not a forecast.</div>';
+  panel.innerHTML = '<strong style="color:#8bd7ff">Murrey Math — experimental</strong><div style="margin:7px 0">Frame <select data-frame><option value="16">16</option><option value="32" selected>32</option><option value="64">64</option></select> closed candles <button class="settings-btn" data-selection>Use GASF window: Off</button></div><div data-status style="color:#d2e4f7;white-space:pre-line"></div><div style="color:#aebdd0;margin-top:6px">High/low includes wicks. Lines are a snapshot; time boundaries show the selected candle frame. Not a forecast.</div>';
   host.parentElement.appendChild(panel);
+  root.makeChartPanelDraggable?.(panel, panel.querySelector('strong'));
   const frameInput = panel.querySelector('[data-frame]'), selectionButton = panel.querySelector('[data-selection]'), status = panel.querySelector('[data-status]');
   let enabled = false, useSelection = false, selectionTime = null, snapshot = null, pending = null;
   const getFrame = () => Number(frameInput.value);
@@ -80,7 +81,7 @@
     if (startIndex == null || endIndex == null) return;
     const startX = scale.logicalToCoordinate(startIndex), endX = scale.logicalToCoordinate(endIndex), right = Math.min(width, scale.width());
     if (!Number.isFinite(startX) || !Number.isFinite(endX)) return;
-    const digits = square.bottom < 20 ? 5 : 2;
+    const digits = snapshot.square.bottom < 20 ? 5 : 2;
     ctx.save(); ctx.beginPath(); ctx.rect(0,0,right,height); ctx.clip(); ctx.font = '11px sans-serif';
     snapshot.square.levels.forEach((level,index) => {
       const y = cSeries.priceToCoordinate(level); if (!Number.isFinite(y) || y < 0 || y > height) return;

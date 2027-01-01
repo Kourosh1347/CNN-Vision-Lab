@@ -48,6 +48,7 @@
   panel.innerHTML = '<strong style="color:#d8b9ff">Cubic Live — experimental</strong><div style="margin:6px 0">Windows <input aria-label="First cubic window" type="number" min="4" max="300" value="9"> <input aria-label="Second cubic window" type="number" min="4" max="300" value="21"> <input aria-label="Third cubic window" type="number" min="4" max="300" value="30"> &nbsp; Future <input aria-label="Future candles" type="number" min="1" max="100" value="20"></div><div style="color:#9bb4ce">HLC3, closed candles only. Solid: fit; dashed: extrapolation. Not a CNN prediction or trading signal.</div><div class="cubic-status" style="margin-top:5px;color:#e0c887"></div>';
   panel.querySelectorAll('input').forEach(input => Object.assign(input.style, {width: '40px', background: '#242037', color: '#fff', border: '1px solid #695580'}));
   host.parentElement.appendChild(panel);
+  root.makeChartPanelDraggable?.(panel, panel.querySelector('strong'));
   const inputs = [...panel.querySelectorAll('input')];
   const status = panel.querySelector('.cubic-status');
   const modeLabel = document.createElement('label');

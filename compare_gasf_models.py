@@ -55,6 +55,8 @@ def paired_block_interval(truth, baseline, candidate, block_size=20, repetitions
 
 
 def main():
+    if os.environ.get('CNN_SYMBOL', 'XAUUSD').strip().upper() != 'XAUUSD' and not os.environ.get('CNN_TRAIN_CSV'):
+        raise ValueError('Set CNN_TRAIN_CSV to the selected symbol’s M15 history.')
     if not DATA.is_file():
         raise FileNotFoundError(f'History file not found: {DATA}')
     selected = [name.strip() for name in os.environ.get('CNN_COMPARISON_MODELS', 'A_baseline,G_amt_profile').split(',') if name.strip()]

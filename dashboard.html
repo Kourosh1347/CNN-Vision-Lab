@@ -39,18 +39,26 @@ html,body{height:100%;font-family:'Segoe UI',sans-serif;font-size:13px;backgroun
 .hdr-badge span{color:var(--tx)}
 .layout{display:flex;height:calc(100vh - 36px)}
 .main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
-.chart-toolbar{height:30px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 7px;gap:5px;flex-shrink:0;overflow:visible;position:relative;z-index:35;white-space:nowrap}
+.chart-toolbar{min-height:30px;background:var(--card);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;padding:3px 7px;gap:5px;flex-shrink:0;overflow:visible;position:relative;z-index:35;white-space:nowrap}
 .chart-toolbar select,.chart-toolbar .settings-btn{padding:2px 6px;font-size:9px}
 .chart-toolbar select{background:var(--c2);color:var(--tx);border:1px solid var(--border);border-radius:5px;font-family:var(--mono)}
 .chart-toolbar #btnNdsDebug{color:#8ed7ff;border-color:#398ac6;background:#122c40}
 .chart-toolbar #btnCnnLive{color:#8ff0d4;border-color:#5bd5b3;background:#143b37}
 .chart-toolbar #btnGasf{color:#bb99ff;border-color:#bb99ff;background:#302046}
-.amt-chart-toggle{position:absolute;z-index:30;top:9px;left:10px;color:#75dfff;border-color:#3ba6cb;background:#153346;padding:4px 8px;font-size:10px}
+.chart-toolbar .amt-chart-toggle{color:#75dfff;border-color:#3ba6cb;background:#153346}
 .chart-toolbar #btnGasfVisual{color:#b3ffd9;border-color:#b3ffd9;background:#163829}
 .chart-toolbar #btnCubicLive{color:#d8b9ff;border-color:#b489ed;background:#302046}
 .chart-toolbar #btnHistoryDownload{color:#9bf0ba;border-color:#398c59;background:#143525}
-.chart-toolbar #btnConfig{color:#b3ffd9;border-color:#b3ffd9;background:#163829}
 .chart-toolbar #btnSettings{color:#19ff8c;border-color:#19ff8c;background:#123d28}
+.chart-toolbar button:is(#btnNdsDebug,#btnCnnLive,#btnAMT,#btnAmtChart,#btnGOA,#btnGasf,#btnGasfVisual,#btnMarketKmeans,#btnMurrey,#btnCubicLive,#btnHistoryDownload,#btnSettings,#btnAbout){color:#e5dcfa;border:1px solid #77688f;background:linear-gradient(135deg,#393047,#252c3e);border-radius:7px;box-shadow:inset 0 1px 0 #ffffff18;transition:background .15s,border-color .15s,box-shadow .15s}
+.chart-toolbar button:is(#btnCnnLive,#btnAMT,#btnGasfVisual,#btnHistoryDownload){color:#d0eee3;border-color:#658b83;background:linear-gradient(135deg,#29433e,#283341)}
+.chart-toolbar button:is(#btnNdsDebug,#btnAmtChart,#btnGOA,#btnMarketKmeans){color:#d2e8f7;border-color:#67869d;background:linear-gradient(135deg,#2d3d51,#303349)}
+.chart-toolbar button:is(#btnMurrey,#btnSettings){color:#f7dfcc;border-color:#a38178;background:linear-gradient(135deg,#4a373d,#393344)}
+.chart-toolbar button:is(#btnNdsDebug,#btnCnnLive,#btnAMT,#btnAmtChart,#btnGOA,#btnGasf,#btnGasfVisual,#btnMarketKmeans,#btnMurrey,#btnCubicLive,#btnHistoryDownload,#btnSettings,#btnAbout):hover{border-color:#f3d8f5;box-shadow:inset 0 1px 0 #ffffff30,0 0 8px #d9bbef55}
+.chart-toolbar button:is(#btnNdsDebug,#btnCnnLive,#btnAmtChart,#btnGOA,#btnGasf,#btnGasfVisual,#btnMarketKmeans,#btnMurrey,#btnCubicLive)[aria-pressed="true"]{border-color:#d9c4f6;box-shadow:inset 0 0 0 1px #e9d8ff77,0 0 7px #c7a7ed55;color:#fff}
+.chart-toolbar button:is(#btnNdsDebug,#btnCnnLive,#btnAMT,#btnAmtChart,#btnGOA,#btnGasf,#btnGasfVisual,#btnMarketKmeans,#btnMurrey,#btnCubicLive,#btnHistoryDownload,#btnSettings,#btnAbout):focus-visible{outline:2px solid #f1d7fa;outline-offset:2px}
+.chart-toolbar #btnSettings::before{content:'⚙';margin-inline-end:4px}
+.chart-toolbar #btnAbout::before{content:'ⓘ';margin-inline-end:4px}
 .chart-toolbar .alert-toggle{color:#4ade80;border-color:rgba(74,222,128,.5)}
 .chart-toolbar .alert-toggle.alert-off{color:#ff7a90;border-color:rgba(255,122,144,.55)}
 .chart-toolbar .chart-view-btn{color:#d7b18a;border-color:#5b4026}
@@ -119,8 +127,11 @@ html,body{height:100%;font-family:'Segoe UI',sans-serif;font-size:13px;backgroun
 .settings-btn:disabled{opacity:.4;cursor:not-allowed}
 .settings-overlay{position:fixed;inset:0;background:rgba(6,9,20,.8);z-index:100;display:none;align-items:center;justify-content:center}
 .settings-overlay.open{display:flex}
+.about-dialog{background:var(--card);color:var(--tx);border:1px solid var(--border);border-radius:12px;width:min(460px,calc(100vw - 48px));padding:0}
+.about-dialog::backdrop{background:rgba(6,9,20,.8)}
+.about-content{padding:16px;line-height:1.6;font-size:13px}
 .settings-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;width:460px;max-width:calc(100vw - 24px);max-height:85vh;overflow-y:auto}
-#settingsModal .settings-panel,#settingsOverlay .settings-panel{width:min(700px,calc(100vw - 24px))!important}
+#settingsOverlay .settings-panel{width:min(700px,calc(100vw - 24px))!important}
 .sp-hdr{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)}
 .sp-title{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan);flex:1}
 .sp-close{background:none;border:none;color:var(--t2);font-size:18px;cursor:pointer;padding:0 4px}
@@ -146,36 +157,6 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
 </style>
 </head>
 <body>
-
-<div id="settingsModal" class="settings-overlay" onclick="if(event.target===this)closeConfig()">
-  <div class="settings-panel">
-    <div class="sp-hdr">
-      <div class="sp-title">&#9881; AUDIO &amp; REFRESH CONFIGURATION</div>
-      <button class="sp-close" onclick="closeConfig()">&times;</button>
-    </div>
-    <div class="sp-body">
-      <div class="settings-action-row">
-        <button class="settings-btn sp-header-save" onclick="saveConfig()">Save &amp; Apply</button>
-        <button class="settings-btn sp-header-cancel" onclick="closeConfig()">Cancel</button>
-      </div>
-      <div class="sp-group">
-        <div class="sp-group-title">AUDIO ALARMS</div>
-        <div class="sp-row">
-          <div class="sp-lbl">Alarm Volume</div>
-          <input type="range" id="volSlider" class="sp-ctrl" min="0.0" max="1.0" step="0.1" value="0.5">
-          <button onclick="playBeep(true)" class="settings-btn" style="color:var(--cyan);border-color:var(--cyan);">TEST PING</button>
-        </div>
-      </div>
-      <div class="sp-group">
-        <div class="sp-group-title">POLLING</div>
-        <div class="sp-row">
-          <div class="sp-lbl">Refresh Interval (ms)</div>
-          <input type="number" id="refreshInterval" class="sp-ctrl" value="2000" min="500" step="500" style="width:80px;">
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 
 <header class="hdr">
   <div class="logo"><div class="logo-box">C</div> CNN Vision Lab</div>
@@ -216,7 +197,6 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
 
     <div class="chart-stage">
       <div class="chart-wrap">
-        <button class="settings-btn amt-chart-toggle" id="btnAmtChart" type="button" aria-pressed="false" onclick="amtChart.toggle(...(gasfView.getAmtSettings()))" title="Show TPO profile and AMT levels on the main chart">AMT on chart</button>
         <div id="tvchart"></div>
         <div class="chart-placeholder" id="placeholder">
           <div class="big">CNN Vision Lab</div>
@@ -231,6 +211,7 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
   <button class="settings-btn" id="btnNdsDebug" onclick="if(document.getElementById('btnGasf').getAttribute('aria-pressed')==='true')gasfView.toggle();ndsDebug.toggle()" aria-pressed="false">XRAY LEG</button>
   <button class="settings-btn" id="btnCnnLive" onclick="gasfView.toggleCnn()" aria-pressed="false" title="Open or close the live CNN network">CNN</button>
   <button class="settings-btn" id="btnAMT" type="button" onclick="amtLearning.open()" title="AMT profiles and learning">AMT</button>
+  <button class="settings-btn amt-chart-toggle" id="btnAmtChart" type="button" aria-pressed="false" onclick="amtChart.toggle('auto', 60)" title="Show the learned AMT session recommendation and TPO profile on the main chart">AMT on chart</button>
   <button class="settings-btn" id="btnGOA" onclick="goaPanel.toggle()" aria-pressed="false" title="GOA research and Colab">GOA</button>
   <button class="settings-btn" id="btnGasf" onclick="gasfView.toggle()" aria-pressed="false">GASF</button>
   <button class="settings-btn" id="btnGasfVisual" onclick="gasfVisual.toggle()" aria-pressed="false">VISUAL REVIEW</button>
@@ -238,9 +219,21 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
   <button class="settings-btn" id="btnMurrey" onclick="murreyOverlay.toggle()" aria-pressed="false" title="Experimental Murrey levels and time frame">MURREY</button>
   <button class="settings-btn" id="btnCubicLive" onclick="liveCubic.toggle()" aria-pressed="false" title="Experimental HLC3 cubic extrapolation on the live candle chart">CUBIC LIVE</button>
   <button class="settings-btn" id="btnHistoryDownload" onclick="historyDownload.open()" title="Download history from MetaTrader 5">HISTORY DOWNLOAD</button>
-  <button class="settings-btn" id="btnConfig" onclick="openConfig()">Config</button>
   <button class="settings-btn" id="btnSettings" onclick="openSettings()">Settings</button>
+  <button class="settings-btn" id="btnAbout" type="button" onclick="document.getElementById('aboutDialog').showModal()">About</button>
 </div>
+
+<dialog class="about-dialog" id="aboutDialog" aria-labelledby="aboutTitle">
+  <div class="sp-hdr">
+    <span class="sp-title" id="aboutTitle">About CNN Vision Lab</span>
+    <button class="sp-close" type="button" aria-label="Close About" onclick="document.getElementById('aboutDialog').close()">&times;</button>
+  </div>
+  <div class="about-content">
+    <div>Creator: <strong lang="en" dir="ltr">Kourosh Davallou</strong></div>
+    <div>Research software for market visualization and machine learning.</div>
+    <div>Project code: MIT License. Third-party components retain their own licenses.</div>
+  </div>
+</dialog>
 
 <div class="settings-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
   <div class="settings-panel">
@@ -267,6 +260,14 @@ input[type=range].sp-ctrl{padding:0;width:100px;accent-color:var(--cyan)}
         <div class="sp-group-title">XRAY CURVATURE FILTER</div>
         <div class="sp-row"><label class="sp-lbl" for="sNdsCurvatureK">Curvature k (&epsilon; = k&sigma;/N&sup2;)</label><input type="number" class="sp-ctrl" id="sNdsCurvatureK" min="0" step="any" value="1" style="width:90px"></div>
         <div style="font-size:11px;color:var(--t2)">k must be positive; applies to XRAY LIVE mode cubic roots.</div>
+      </div>
+      <div class="sp-group">
+        <div class="sp-group-title">AUDIO ALARMS</div>
+        <div class="sp-row"><label class="sp-lbl" for="volSlider">Alarm volume</label><input type="range" id="volSlider" class="sp-ctrl" min="0" max="1" step="0.1" value="0.5"><button type="button" onclick="playBeep(true)" class="settings-btn">Test ping</button></div>
+      </div>
+      <div class="sp-group">
+        <div class="sp-group-title">POLLING</div>
+        <div class="sp-row"><label class="sp-lbl" for="refreshInterval">Refresh interval (ms)</label><input type="number" id="refreshInterval" class="sp-ctrl" value="2000" min="500" step="500" style="width:90px"></div>
       </div>
     </div>
   </div>
@@ -296,7 +297,7 @@ let dashConfig = (() => {
 })();
 let statusTimer = null;
 let statusRequestInFlight = false;
-let lastAutoChartRevision = null;
+let lastAutoChartBarTime = null;
 let pendingChartSymbol = null;
 
 async function loadServerSettings() {
@@ -355,10 +356,11 @@ async function loadStatus() {
     document.getElementById("lblUpd").textContent = new Date().toLocaleTimeString();
     document.getElementById("lblScan").textContent = (d._meta && d._meta.scan_sec) || "-";
     updateChartSelectors(d.data);
-    const revision = d._meta?.scan_revision;
-    if (!document.hidden && selSym && selTf && chartPending === 0 &&
-        (revision == null || revision !== lastAutoChartRevision)) {
-      lastAutoChartRevision = revision;
+    const activeStatus = selSym && selTf ? d.data?.[selSym]?.[selTf] : null;
+    const activeBarTime = activeStatus?.last_bar_time;
+    if (!document.hidden && selSym && selTf && chartPending === 0 && Number.isFinite(activeBarTime) &&
+        activeBarTime !== lastAutoChartBarTime) {
+      lastAutoChartBarTime = activeBarTime;
       openChart(selSym, selTf);
     }
   } catch (e) {
@@ -450,13 +452,15 @@ async function openChart(sym, tf) {
       .filter(c => c && isFiniteNumber(c.time) && isFiniteNumber(c.open) &&
         isFiniteNumber(c.high) && isFiniteNumber(c.low) && isFiniteNumber(c.close))
       .sort((a, b) => a.time - b.time);
+    lastAutoChartBarTime = candles.length ? candles[candles.length - 1].time : null;
 
     const fitNewView = ndsChartView.render({...data, candles}, sym, tf);
     window.ndsIndicators?.update({...data, candles}, sym, tf).catch(error => console.warn("Indicator overlay:", error));
     window.ndsDebug?.update({...data, candles}, sym, tf);
     window.gasfView?.update(sym, tf);
     window.marketKmeans?.update(sym, tf);
-    window.amtChart?.update(sym, tf);
+    window.amtChart?.update(sym, tf, candles.length ? candles[candles.length - 1].time : null);
+    window.marketOutcomes?.update();
     window.liveCubic?.update();
     window.murreyOverlay?.update();
 
@@ -467,28 +471,6 @@ async function openChart(sym, tf) {
   } finally {
     chartPending--;
   }
-}
-
-function openConfig() {
-  document.getElementById("volSlider").value = dashConfig.volume;
-  document.getElementById("refreshInterval").value = dashConfig.interval;
-  document.getElementById("settingsModal").style.display = "flex";
-}
-
-function closeConfig() {
-  document.getElementById("settingsModal").style.display = "none";
-}
-
-function saveConfig() {
-  dashConfig.volume = parseFloat(document.getElementById("volSlider").value);
-  const interval = parseInt(document.getElementById("refreshInterval").value, 10);
-  dashConfig.interval = Number.isFinite(interval) && interval >= 500 ? interval : 2000;
-  try {
-    localStorage.setItem("cnn_vision_dash_config", JSON.stringify(dashConfig));
-  } catch (_) {}
-  closeConfig();
-  if (statusTimer) clearInterval(statusTimer);
-  statusTimer = setInterval(loadStatus, dashConfig.interval);
 }
 
 let alarmEnabled = true;
@@ -542,6 +524,8 @@ function openSettings() {
   document.getElementById("sUp").value = settings.up;
   document.getElementById("sDn").value = settings.dn;
   document.getElementById("sNdsCurvatureK").value = settings.ndsCurvatureK;
+  document.getElementById("volSlider").value = dashConfig.volume;
+  document.getElementById("refreshInterval").value = dashConfig.interval;
   document.getElementById("settingsOverlay").classList.add("open");
 }
 
@@ -558,6 +542,9 @@ async function applySettings() {
   settings.bg = document.getElementById("sBg").value;
   settings.up = document.getElementById("sUp").value;
   settings.dn = document.getElementById("sDn").value;
+  dashConfig.volume = Math.max(0, Math.min(1, Number(document.getElementById("volSlider").value) || 0));
+  const interval = Number(document.getElementById("refreshInterval").value);
+  dashConfig.interval = Number.isFinite(interval) && interval >= 500 ? interval : 2000;
 
   chart.applyOptions({layout: {background: {color: settings.bg}}});
   if (window.ndsChartView?.setCandlePalette) {
@@ -578,6 +565,10 @@ async function applySettings() {
     return;
   }
 
+  try { localStorage.setItem("cnn_vision_dash_config", JSON.stringify(dashConfig)); } catch (_) {}
+  if (statusTimer) clearInterval(statusTimer);
+  statusTimer = setInterval(loadStatus, dashConfig.interval);
+
   closeSettings();
   if (selSym && selTf) openChart(selSym, selTf);
 }
@@ -593,19 +584,52 @@ try {
 statusTimer = setInterval(loadStatus, dashConfig.interval);
 </script>
 
-<script src="/chart_drawing_tools.js?v=20261230-i18n"></script>
+<script>
+window.makeChartPanelDraggable = (panel, handle) => {
+  if (!panel || !handle) return;
+  handle.style.cursor = 'move';
+  handle.style.touchAction = 'none';
+  handle.title = 'Drag to move / برای جابه‌جایی بکشید';
+  let drag = null;
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button,input,select,a,textarea')) return;
+    const rect = panel.getBoundingClientRect();
+    drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, width: rect.width, height: rect.height};
+    panel.style.position = 'fixed';
+    panel.style.inset = 'auto';
+    panel.style.transform = 'none';
+    panel.dataset.moved = 'true';
+    panel.style.width = rect.width + 'px';
+    panel.style.height = rect.height + 'px';
+    panel.style.left = rect.left + 'px';
+    panel.style.top = rect.top + 'px';
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    panel.style.left = Math.max(48 - drag.width, Math.min(innerWidth - 48, drag.left + event.clientX - drag.x)) + 'px';
+    panel.style.top = Math.max(0, Math.min(innerHeight - 40, drag.top + event.clientY - drag.y)) + 'px';
+  });
+  const finish = event => { if (drag?.pointer === event.pointerId) drag = null; };
+  handle.addEventListener('pointerup', finish);
+  handle.addEventListener('pointercancel', finish);
+};
+</script>
+<script src="/chart_drawing_tools.js?v=20261231-about-1"></script>
 <script src="/nds_debug.js?v=20261205"></script>
-<script src="/murrey_math.js?v=20261219-2"></script>
-<script src="/gasf_view.js?v=20261230-amt-chart-toggle-7"></script>
-<script src="/gasf_visual.js?v=20261219-symbol-3"></script>
-<script src="/live_cubic.js?v=20261219-window-3"></script>
-<script src="/history_download.js?v=20261225-2"></script>
+<script src="/murrey_math.js?v=20261231-2"></script>
+<script src="/gasf_view.js?v=20261231-drag-1"></script>
+<script src="/gasf_visual.js?v=20261231-drag-1"></script>
+<script src="/live_cubic.js?v=20261231-drag-1"></script>
+<script src="/history_download.js?v=20261231-drag-1"></script>
 <script src="/chart_indicators.js?v=20261217-daily-profiles"></script>
 <script src="/goa_report.js?v=20261227-2"></script>
-<script src="/goa_panel.js?v=20261227-2"></script>
-<script src="/amt_chart.js?v=5"></script>
-<script src="/amt_learning.js?v=1"></script>
-<script src="/market_kmeans.js?v=1"></script>
+<script src="/goa_panel.js?v=20261231-drag-1"></script>
+<script src="/amt_chart.js?v=9"></script>
+<script src="/amt_learning.js?v=3"></script>
+<script src="/market_outcomes.js?v=5"></script>
+<script src="/market_kmeans.js?v=2"></script>
 <script>if (selSym && selTf) window.marketKmeans.update(selSym, selTf);</script>
 <script>
 (() => {

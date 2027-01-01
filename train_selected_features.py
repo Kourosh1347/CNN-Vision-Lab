@@ -380,6 +380,8 @@ def main():
     if not math.isfinite(tpo_point) or tpo_point <= 0:
         raise ValueError('CNN_TPO_POINT must be positive and finite.')
     _default_csv = ROOT / 'history' / 'XAUUSD_M15.csv' if (ROOT / 'history' / 'XAUUSD_M15.csv').is_file() else ROOT / 'XAUUSD_M15_History.csv'
+    if symbol.upper() != 'XAUUSD' and not os.environ.get('CNN_TRAIN_CSV'):
+        raise ValueError('Set CNN_TRAIN_CSV to the selected symbol’s M15 history.')
     path = Path(os.environ.get('CNN_TRAIN_CSV', _default_csv))
     print(f'History: {path}\nFeatures: {features}\nChannels including masks: {channel_names(features)}', flush=True)
     print('Daily profiles assume the CSV Unix timestamps are UTC; verify the broker time basis.', flush=True)
@@ -410,7 +412,7 @@ def main():
     if 'amt' in features and (not np.isfinite(amt_row_size) or amt_row_size <= 0):
         raise ValueError('AMT price row size must be positive and finite.')
     derived = research_series(frame, atr, features, progress=True, tpo_point=tpo_point, regime_encoder=regime_encoder,
-                              amt_session_start_utc_hour=amt_session_start, amt_ib_minutes=amt_ib_minutes)
+                              amt_session_start_utc_hour=amt_session_start, amt_ib_minutes=amt_ib_minutes, amt_row_size=amt_row_size)
     close = frame.close.to_numpy(dtype=np.float64)
     opening = frame.open.to_numpy(dtype=np.float64)
     difference = close[HORIZON:] - opening[1:len(close) - HORIZON + 1]

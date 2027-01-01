@@ -1017,6 +1017,13 @@ function calculateTimePriceOpportunity(candles, {periodMinutes=30,rowPips=0,pip=
     ['ساخت نوت‌بوک Colab', 'Build Colab notebook'],
     ['باز کردن Colab ↗', 'Open Colab ↗'],
     ['پژوهش GOA و آموزش در Colab', 'GOA research and Colab training'],
+    ['نمایش AMT روی نمودار', 'AMT on chart'],
+    ['پنهان‌کردن AMT', 'Hide AMT'],
+    ['هشدارهای صوتی', 'Audio alarms'],
+    ['صدای هشدار', 'Alarm volume'],
+    ['آزمایش صدا', 'Test ping'],
+    ['به‌روزرسانی دوره‌ای', 'Polling'],
+    ['فاصلهٔ به‌روزرسانی (میلی‌ثانیه)', 'Refresh interval (ms)'],
     ['بستن', 'Close'],
     ['نماد چارت:', 'Chart symbol:'],
     ['انتخاب نشده', 'Not selected'],
@@ -1153,8 +1160,582 @@ function calculateTimePriceOpportunity(candles, {periodMinutes=30,rowPips=0,pip=
     ['خط مرکزی', 'Center line'],
     ['موفق', 'successful'],
     ['نامعتبر', 'Invalid'],
-    ['انتخاب نشده', 'Not selected']
+    ['انتخاب نشده', 'Not selected'],
+    ['پژوهش GOA و آموزش در Colab', 'GOA research and Colab training'],
+    ['بستن', 'Close'],
+    ['نماد چارت:', 'Chart symbol:'],
+    ['تایم‌فریم:', 'Timeframe:'],
+    ['برای این آزمایش تاریخچهٔ M15 همان نماد لازم است.', 'This experiment requires M15 history for the selected symbol.'],
+    ['نماد و تایم‌فریم M15 و مقادیر معتبر را انتخاب کن؛ جمعیت نباید از تعداد آزمون بیشتر باشد.', 'Select a symbol, M15, and valid values. Population cannot exceed the trial count.'],
+    ['در حال آماده‌سازی تاریخچه و نوت‌بوک…', 'Preparing history and notebook…'],
+    ['نوت‌بوک دانلود شد. Colab را باز کن، فایل را بارگذاری و سلول‌ها را به‌ترتیب اجرا کن.', 'Notebook downloaded. Open Colab, upload the file, and run the cells in order.'],
+    ['خطا:', 'Error:'],
+    ['۱. داده و برچسب', '1. Data and labels'],
+    ['کندل‌ها + ADR', 'Candles + ADR'],
+    ['جهت ۲۰ کندل بعد', 'Direction over the next 20 candles'],
+    ['۲. جست‌وجوی GOA', '2. GOA search'],
+    ['پنجره‌ها، کرنل و فیلترها', 'Windows, kernel, and filters'],
+    ['۳. آموزش مدل', '3. Model training'],
+    ['Adam وزن‌ها را یاد می‌گیرد', 'Adam learns the weights'],
+    ['۴. ارزیابی زمانی', '4. Time-based evaluation'],
+    ['۵ بخش زمانی', '5 time splits'],
+    ['و مدل پایه', 'and the baseline'],
+    ['۵. مقایسه منصفانه', '5. Fair comparison'],
+    ['GOA و جست‌وجوی تصادفی با تعداد آزمون برابر', 'GOA and random search with the same trial budget'],
+    ['نتایج اعتبارسنجی به جست‌وجو بازمی‌گردند.', 'Validation results feed back into the search.'],
+    ['۱۵٪ پایانی تاریخچه کنار گذاشته می‌شود و این آزمایش آن را ارزیابی نمی‌کند.', 'The final 15% of history is held out and is not evaluated in this experiment.'],
+    ['آستانه ADR (%)', 'ADR threshold (%)'],
+    ['تعداد آزمون هر روش', 'Trials per method'],
+    ['جمعیت GOA', 'GOA population'],
+    ['Epoch هر مدل', 'Epochs per model'],
+    ['پنجره GASF:', 'GASF windows:'],
+    ['Cubic:', 'Cubic:'],
+    ['Range:', 'Range:'],
+    ['کرنل:', 'Kernel:'],
+    ['هر آزمون ۵ مدل آموزش می‌دهد؛ اجرای اولیه سبک و اکتشافی است.', 'Each trial trains 5 models; the initial run is lightweight and exploratory.'],
+    ['ساخت نوت‌بوک Colab', 'Build Colab notebook'],
+    ['باز کردن Colab ↗', 'Open Colab ↗'],
+    ['مشاهدهٔ نتیجهٔ Colab در برنامه', 'View Colab results in the app'],
+    ['فایل گزارش JSON را انتخاب کن:', 'Choose a JSON report file:'],
+    ['فایل گزارش JSON هر نماد، همهٔ آزمون‌های CSV را هم دارد؛ گزارش‌های قبلی نیز قابل استفاده‌اند.', 'Each symbol JSON report also includes all CSV trials; earlier reports remain supported.'],
+    ['نوت‌بوک ipynb برای اجرا در Colab است.', 'The ipynb notebook runs in Colab.'],
+    ['گزارش فقط در مرورگر خوانده می‌شود.', 'The report is read in this browser only.'],
+    ['متخصص‌ها، هدف دامنه و بهینه‌سازی سود و ضرر هنوز در این نوت‌بوک اجرا نمی‌شوند.', 'Ensembles, range-based targets, and profit/loss optimization are not included in this notebook yet.'],
+    ['نتیجه سود یا مدل لایو نیست.', 'Results are not profit claims or a live model.'],
+    ['تاریخچه داخل نوت‌بوک قرار می‌گیرد؛ با بارگذاری آن در Colab داده به Google ارسال می‌شود.', 'History is embedded in the notebook; uploading it to Colab sends that data to Google.'],
+    ['ساختار گزارش GOA معتبر نیست.', 'The GOA report structure is invalid.'],
+    ['فایل goa_research_report.json را انتخاب کن.', 'Select goa_research_report.json.'],
+    ['یکی از ردیف‌های گزارش معتبر نیست.', 'A report row is invalid.'],
+    ['گزارش باید نتایج هر دو روش GOA و Random را داشته باشد.', 'The report must include results for both GOA and Random.'],
+    ['گزارش باز شد:', 'Report opened:'],
+    ['خطا در خواندن گزارش:', 'Error reading report:'],
+    ['خلاصهٔ گزارش ', 'Report summary '],
+    ['بهترین GOA', 'Best GOA'],
+    ['بهترین Random', 'Best Random'],
+    ['میانگین مدل پایه', 'Baseline mean'],
+    ['نماد گزارش با نماد فعلی چارت (', 'Report symbol differs from the current chart symbol ('],
+    ['متفاوت است.', 'does not match.'],
+    ['Macro-F1: امتیاز متوازن سه کلاس؛ این اعداد سود یا درصد برد معاملات نیستند.', 'Macro-F1 balances the three classes; these values are not profit or trade win rate.'],
+    ['دو روش در این اجرا برابر شده‌اند.', 'Both methods tied in this run.'],
+    [' واحد درصد بالاتر است.', ' percentage points higher.'],
+    ['این مقایسهٔ اکتشافی برای اثبات برتری پایدار کافی نیست.', 'This exploratory comparison does not establish a persistent advantage.'],
+    ['بهترین تنظیمات هر روش', 'Best settings for each method'],
+    ['امتیاز پنج بخش زمانی بهترین تنظیم', 'Five time-split scores for the best configuration'],
+    ['بخش کنارگذاشته‌شده هنوز آزمون نشده است.', 'The reserved holdout has not been tested yet.'],
+    ['این گزارش جزئیات دقت هر کلاس و مدل قابل استفاده در Live را ندارد؛ از آن نمی‌توان فهمید Buy و Sell جداگانه چقدر خوب تشخیص داده شده‌اند.', 'This report has no per-class accuracy or live-ready model, so it cannot show how well Buy and Sell are recognized individually.']
+    ,['شکل نمایه · در حال شکل‌گیری', 'PROFILE SHAPE · DEVELOPING']
+    ,['برآوردی بر پایهٔ آخرین نشست ذخیره‌شدهٔ XAUUSD', 'Heuristic based on the latest saved XAUUSD session']
+    ,['نمایهٔ TPO', 'TPO PROFILE']
+    ,['سفید: ناحیهٔ ارزش · طلایی: نقطهٔ کنترل · خاکستری: بیرون ناحیهٔ ارزش', 'White: value area · gold: POC · grey: outside value']
+    ,['ساختار بازار', 'MARKET STRUCTURE']
+    ,['شکل نمایه تخمینی است و نوع روز را تأیید نمی‌کند.', 'Shape is an estimate, not a confirmed day type.']
+    ,['زمینهٔ آغاز و حراج', 'OPENING / AUCTION CONTEXT']
+    ,['در این تصویر داده در دسترس نیست.', 'Not available in this data snapshot.']
+    ,['بازشدن / گپ / بیشینه و کمینه', 'OPEN / GAP / EXTREMES']
+    ,['ساختار نشست', 'SESSION ANATOMY']
+    ,['اطلاعات موجود از نمایهٔ ذخیره‌شدهٔ TPO', 'Available information from the saved TPO profile']
+    ,['جزئیات نمایه', 'PROFILE DETAILS']
+    ,['اندازهٔ ردیف:', 'Row size:']
+    ,['ناحیهٔ ارزش: ۷۰٪ از TPOها', 'Value area: 70% of TPOs']
+    ,['گپ / مازاد / لبه', 'GAP / EXCESS / LEDGE']
+    ,['هنوز محاسبه نشده است.', 'Not calculated yet.']
+    ,['تنظیمات نمایه', 'PROFILE SETTINGS']
+    ,['تنظیم نشست و نمایش سطوح ذخیره‌شده روی نمودار.', 'Configure the session and display its saved levels on the chart.']
+    ,['شروع نشست به UTC', 'Session start UTC']
+    ,['محدودهٔ اولیه', 'Initial balance']
+    ,['به‌روزرسانی نمایه', 'Update profile']
+    ,['نمایه از تاریخچهٔ ذخیره‌شدهٔ XAUUSD در M15 ساخته می‌شود؛ عمق بازار زنده نیست.', 'The profile comes from saved XAUUSD M15 history; it is not live market depth.']
+    ,['یادگیری ویژگی‌ها', 'FEATURE LEARNING']
+    ,['آزمایش اختیاری برای مقایسهٔ ویژگی‌های OHLC و AMT است. مدل CNN فعلی را تغییر نمی‌دهد.', 'Optional experiment comparing OHLC and AMT features. It does not change the existing CNN model.']
+    ,['شروع یادگیری AMT', 'Start AMT learning']
+    ,['آماده است.', 'Ready.']
+    ,['رادار و نمایه', 'RADAR & PROFILE']
+    ,['کالبدشناسی نشست', 'SESSION ANATOMY']
+    ,['تنظیمات و یادگیری', 'SETTINGS & LEARNING']
+    ,['نمایهٔ روزانهٔ AMT', 'PROVOL AMT RADAR']
+    ,['روزانه · XAUUSD M15', 'DAILY · XAUUSD M15']
+    ,['ساختار بازار AMT · دادهٔ ذخیره‌شده', 'AMT market structure · saved data']
+    ,['صفحهٔ قبل', 'Previous page']
+    ,['صفحهٔ بعد', 'Next page']
+    ,['شروع نشست باید بین ساعت ۰ تا ۲۳ به وقت UTC باشد.', 'Session start must be between 0 and 23 UTC.']
+    ,['نمایه در دسترس نیست:', 'Profile unavailable:']
+    ,['در حال ساخت ویژگی‌های علّی AMT', 'Building causal AMT features']
+    ,['یادگیری AMT کامل شد · نتیجه در پایین آمده است', 'AMT learning completed · results are below']
+    ,['دقت متوازن OHLC:', 'OHLC macro-F1:']
+    ,['دقت متوازن OHLC + AMT:', 'OHLC + AMT macro-F1:']
+    ,['گزارش:', 'Report:']
+    ,['گروه‌بندی کندل‌های اخیر بر پایهٔ شیب Cubic، بازده، دامنه، بدنهٔ کندل و حجم نسبی Tick.', 'Groups recent candles by Cubic slope, return, range, candle body and relative tick volume.']
+    ,['دورهٔ بازنگری', 'Lookback']
+    ,['خوشه‌بندی کندل‌ها', 'Cluster candles']
+    ,['نماد و تایم‌فریم انتخاب‌شده را انتخاب کنید و سپس خوشه‌بندی را اجرا کنید.', 'Choose a symbol and timeframe, then run clustering.']
+    ,['شناسهٔ خوشه‌ها در هر اجرا دوباره محاسبه می‌شود. آن‌ها شباهت را توصیف می‌کنند و سیگنال خرید/فروش نیستند. شیب Cubic فقط با کندل‌های بسته برازش می‌شود.', 'Cluster IDs are recalculated each run. They describe similarity and are not buy/sell signals. Cubic slope is fitted using closed candles only.']
+    ,['آخرین کندل:', 'latest candle:']
+    ,['کندل قابل استفاده', 'usable candles']
+    ,['دنبالهٔ خوشه‌ها در ۸۰ کندل اخیر', 'Recent 80-candle cluster sequence']
+    ,['ابتدا نماد و تایم‌فریم چارت را انتخاب کنید.', 'Select a chart symbol and timeframe first.']
+    ,['دورهٔ بازنگری باید بین ۱۰۰ تا ۳۰۰۰ کندل باشد.', 'Lookback must be from 100 to 3000 candles.']
+    ,['در حال خوشه‌بندی کندل‌های ', 'Clustering ']
+    ,[' کندل…', ' candles...']
+    ,['خوشه‌بندی کامل شد · ', 'K-means completed · ']
+    ,['خوشه · بذر تصادفی ثابت برای تکرارپذیری.', ' clusters · fixed random seed for repeatable results.']
+    ,['آمادهٔ خوشه‌بندی ', 'Ready to cluster ']
+    ,[' کندل‌های ', ' candles. Press Cluster candles to recalculate.']
+    ,['فقط با لبهٔ بالایی رنگی مستطیل ۳۰۰ کندلی یا پنجرهٔ کوچک‌تر جابه‌جا کنید.', 'Drag the colored top edge of the 300-bar rectangle or the smaller window.']
+    ,['روش', 'METHOD']
+    ,['حداقل امتیاز', 'MIN SCORE']
+    ,['پنجره', 'Window']
+    ,['پنجرهٔ انتخاب‌شده', 'Selected window image']
+    ,['دنبال‌کردن چارت: روشن', 'Follow chart: ON']
+    ,['دنبال‌کردن چارت: خاموش', 'Follow chart: OFF']
+    ,['برچسب', 'Label']
+    ,['انتخاب کنید', 'Select']
+    ,['ذخیرهٔ نمونه', 'Save sample']
+    ,['ماتریس‌ها از کندل‌های MT5 در پنجرهٔ X-ray ساخته شده‌اند؛ این پیش‌بینی CNN نیست. نمونه با برچسب انتخاب‌شده ذخیره می‌شود.', 'Matrices use the MT5 candles in the X-ray window; this is not a CNN prediction. The sample is saved with your selected label.']
+    ,['پنجره‌ای انتخاب نشده است.', 'No window selected.']
+    ,['دادهٔ پنجره کامل نیست.', 'Window data is incomplete.']
+    ,['حالت دنبال‌کردن چارت:', 'Follow chart:']
+    ,['نمادهای کارگزار به Market Watch متاتریدر ۵ افزوده شوند', 'Add a broker symbol to MetaTrader 5 Market Watch']
+    ,['اضافه‌کردن نماد', '+ Symbol']
+    ,['انتخاب نماد', 'Select symbol']
+    ,['انتخاب تایم‌فریم', 'Select timeframe']
+    ,['نمای کندل', 'CANDLE']
+    ,['سبک رنکو', 'RENKO']
+    ,['هیکن آشی', 'HEIKIN ASHI']
+    ,['نقطه و شکل', 'POINT & FIGURE']
+    ,['هشدار: روشن', 'ALERT: ON']
+    ,['هشدار: خاموش', 'ALERT: OFF']
+    ,['دانلود تاریخچهٔ MT5', 'DOWNLOAD MT5 HISTORY']
+    ,['دانلود همه', 'Download all']
+    ,['پاک‌کردن انتخاب', 'Clear selection']
+    ,['تایم‌فریم‌ها:', 'Timeframes:']
+    ,['دانلود مجدد فایل‌های موجود', 'Re-download existing files']
+    ,['شروع دانلود از MetaTrader 5', 'Start download from MetaTrader 5']
+    ,['نماد و تایم‌فریم را انتخاب کنید.', 'Select symbols and timeframes.']
+    ,['سال درخواستی', 'Requested years']
+    ,['مقدار واقعی به تاریخچهٔ بروکر و محدودیت کندل‌های متاتریدر بستگی دارد.', 'The actual range depends on broker history and MetaTrader candle limits.']
+    ,['ردیف‌های ذخیره‌شده:', 'Saved rows:']
+    ,['خروجی:', 'Output:']
+    ,['تعداد سال باید عدد صحیح بین ۱ و ۳۰ باشد.', 'Years must be a whole number from 1 to 30.']
+    ,['در حال دریافت', 'Fetching']
+    ,['به‌روزرسانی و تکمیل فایل موجود (حفظ داده‌های قبلی)', 'Update and complete existing files (keep previous data)']
+    ,['جست‌وجوی گزارش', 'Find report']
+    ,['داده هنوز آماده نیست', 'Data is not ready yet']
+    ,['کندل بسته موجود نیست', 'No closed candles available']
+    ,['حجم معتبر برای VWAP موجود نیست', 'No valid volume for VWAP']
+    ,['ذخیرهٔ نمونه انجام نشد:', 'Could not save sample:']
+    ,['ذخیره شد:', 'Saved:']
+    ,['گزارش بارگذاری شد. بررسی کنید که متعلق به همین مدل باشد.', 'Report loaded. Verify that it belongs to this model.']
+    ,['مدل تغییر کرد. دکمهٔ Test CNN یا Live CNN را بزنید.', 'Model changed. Press Test CNN or Live CNN.']
+    ,['فایل selected_features_live.npz را ابتدا از Colab وارد کنید.', 'Import selected_features_live.npz from Colab first.']
+    ,['مدل برای این نمودار آماده است.', 'Model ready for this chart.']
+    ,['پنجرهٔ ۳۲ کندلی · افق ۲۰ کندلی', '32-bar input · 20-bar horizon']
+    ,['GASF · پنل قابل جابه‌جایی', 'GASF · drag panel']
+    ,['لبهٔ بالایی کادر زرد روی نمودار را بکشید.', 'Drag the top edge of the yellow box on the chart.']
+    ,['چند ویژگی', 'Multiple features']
+    ,['تک‌ویژگی', 'Single feature']
+    ,['سه ویژگی RGB', 'RGB three features']
+    ,['خرید', 'Buy']
+    ,['فروش', 'Sell']
+    ,['خنثی', 'Neutral']
+    ,['انتخاب برچسب', 'Choose label']
+    ,['حجم خرید، حجم فروش و قدرت به داده‌های MQL5 نیاز دارند.', 'Buy volume, sell volume and power require MQL5 data.']
+    ,['افق آینده:', 'Future horizon:']
+    ,['کندل یا آجر', 'candles or bricks']
+    ,['Cubic: نمایش همین پنجرهٔ GASF', 'Cubic: show this GASF window']
+    ,['هزینهٔ رفت‌وبرگشت (واحد قیمت):', 'Round-trip cost (price units):']
+    ,['پیش‌نمایش یک برچسب خودکار', 'Preview one auto label']
+    ,['نمایش نمونه‌های آموزش', 'Show training examples']
+    ,['ابتدا نماد و M15 را انتخاب کنید.', 'Select a symbol and M15 first.']
+    ,['در حال بارگذاری نمونه‌های ', 'Loading ']
+    ,[' نمونهٔ تاریخی:', 'Historical examples:']
+    ,[' کندل ورودی · ۲۰ کندل آینده · برچسب ۰٫۵ ATR و هزینهٔ صفر. خط زرد پایان ورودی را نشان می‌دهد.', ' M15 · 32 input candles · 20 future candles · 0.5 Wilder ATR label, cost 0. Yellow line marks the end of the input.']
+    ,['ورودی نمونه', 'input candles']
+    ,['تغییر:', 'change:']
+    ,['آستانه:', 'threshold:']
+    ,['پیش‌نمایش یک نمونه از برچسب خودکار', 'Preview one auto-labeled sample']
+    ,['ساختاری برای نمونهٔ خودکار پیدا نشد.', 'No auto-label example was found.']
+    ,['نمونهٔ تاریخی ذخیره شد:', 'Historical sample saved:']
+    ,['مدل و GASF CNN', 'CNN model and GASF']
+    ,['آموزش / Colab', 'Learning / Colab']
+    ,['خلاصهٔ تاریخچه هنگام بازشدن بارگذاری می‌شود.', 'History summary will load when opened.']
+    ,['پیکربندی AMT و پیش‌نمایش', 'AMT configuration + preview']
+    ,['شروع نشست به UTC', 'Session start UTC']
+    ,['پیش‌نمایش نمایهٔ AMT', 'Preview AMT profile']
+    ,['تنظیمات نشست را انتخاب و پیش از آماده‌سازی مدل، آخرین نمایهٔ نماد را پیش‌نمایش کنید.', 'Choose session settings and preview the latest selected-symbol profile before preparing the model.']
+    ,['ورودی‌های مدل پژوهشی را انتخاب کنید. این انتخاب مستقل از نمایش GASF است.', 'Choose the inputs for the new research model. This selection is independent of the GASF display.']
+    ,['کندل‌های ۱۵دقیقه‌ای · ورودی ۳۲ کندلی · قیمت بسته‌شدن پس از ۲۰ کندل · آستانه برچسب بر پایهٔ ADR روزهای UTC گذشته به‌علاوهٔ هزینهٔ رفت‌وبرگشت فرضی است.', 'M15 · 32-bar input · 20-bar future close · label threshold uses prior UTC-day ADR plus assumed round-trip cost.']
+    ,['حجم خرید، حجم فروش و قدرت برای آموزش پشتیبانی نمی‌شوند.', 'Buy volume, sell volume and power are not supported for training.']
+    ,['آماده‌سازی آموزش در Colab', 'Prepare Colab training']
+    ,['بهینه‌سازی خودکار پنجره‌های انتخابی Cubic در Colab', 'Auto-find selected Cubic windows in Colab']
+    ,['ترکیب کوچکی از پنجره‌ها را می‌آزماید، بر اساس خطای اعتبارسنجی انتخاب می‌کند و مدل برگزیده را آموزش می‌دهد. زمان آموزش بیشتر می‌شود و بهترین جواب تضمین نیست.', 'Tries a small set of window combinations, selects by validation loss, then trains the selected model. More training time; not a guaranteed optimum.']
+    ,['شبکهٔ ورودی آموزش را باز کن', 'Open Training Network']
+    ,['ورودی استاندارد و Cubic هر دو وارد شاخه‌های GASF CNN و مقادیر خام می‌شوند و سپس به خروجی Dense می‌رسند.', 'Standard and cubic inputs both feed the GASF CNN and raw-value branches before the dense output']
+    ,['قیمت و ساختار', 'Price and structure']
+    ,['۳۲ مقدار نرمال‌شده', '32 normalized values']
+    ,['تمام ورودی‌های انتخاب‌شده، از جمله Cubic و ماسک‌ها، وارد هر دو شاخه می‌شوند. خط پیوسته GASF و خط‌چین ۳۲ مقدار است. Cubic از نقاط برازش‌شدهٔ گذشته استفاده می‌کند، نه امتداد آینده. برچسب‌های W نمایشی‌اند؛ مدل فعال تا آموزش و واردکردن مدل عوض نمی‌شود.', 'All selected inputs enter both branches, including Cubic and masks. Solid: GASF; dashed: 32 values. Cubic uses past fitted endpoints, not its future projection. W labels are illustrative; the active model does not change until training and import.']
+    ,['مدل زنده', 'Live model']
+    ,['CNN اصلی', 'Original CNN']
+    ,['CNN واردشده با ویژگی‌های انتخابی', 'Imported selected-features CNN']
+    ,['واردکردن مدل Colab', 'Import Colab model']
+    ,['واردکردن گزارش Colab', 'Import Colab report']
+    ,['راهنمای ویژگی‌های فعال (?)', 'Active feature help (?)']
+    ,['دقت آزمون: برای مدل اصلی در دسترس نیست.', 'Test accuracy: not available for the original model.']
+    ,['دقت آزمون در این مدل موجود نیست. گزارش Colab را وارد کنید یا مدل تازه‌ای آموزش دهید و خروجی بگیرید.', 'Test accuracy: not available in this model. Import its Colab report, or train and export a new model.']
+    ,['گزارش آزمون Colab (ذخیره‌شده در مدل)', 'Colab test (stored in this model)']
+    ,['گزارش Colab (انتخاب دستی؛ تطبیق با مدل تأیید نشده؛ امتیاز کلاس‌ها گرد شده)', 'Colab report (manually selected; match to model unverified; class scores rounded)']
+    ,['معیارهای پژوهش تاریخی هستند؛ سود زنده یا تضمین نیستند.', 'Historical research metrics, not live profit or a guarantee.']
+    ,['ویژگی فعال', 'Active']
+    ,['برای این نماد مدلی وارد نشده است.', 'No model imported for this symbol.']
+    ,['توضیح ویژگی‌های فعال (?)', 'Active feature help (?)']
+    ,['وزن‌های آموزش‌دیده برای هر کانال', 'Trained weights per channel']
+    ,['اندازهٔ RMS خلاصه‌ای از بزرگی ضرایب است؛ اهمیت ویژگی، احتمال یا پیش‌بینی نیست.', 'RMS summarizes coefficient magnitude; it is not feature importance, a probability, or a prediction.']
+    ,['خلاصهٔ وزن برای مدل ویژگی‌های انتخابی واردشده موجود است.', 'Weight summaries are available for an imported selected-features model.']
+    ,['در حال واردکردن مدل…', 'Importing model...']
+    ,['مدل برای ', 'Model imported for ']
+    ,['مدل برای نمودار ذخیره شد:', 'Model saved for ']
+    ,['مدل آمادهٔ این نمودار است.', 'Model ready for this chart.']
+    ,['برای شروع دکمهٔ Live CNN را بزنید.', 'Press Live CNN to start.']
+    ,['مدل آماده است؛ Live CNN را بزنید.', 'Model ready. Press Live CNN to start.']
+    ,['برای نمایش، نماد و M15 را انتخاب کنید.', 'Select a symbol and M15 to display the AMT levels.']
+    ,['مخفی‌کردن AMT', 'Hide AMT']
+    ,['نمایهٔ TPO نماد', 'TPO profile · symbol']
+    ,['محدودهٔ مقدار نگاه‌به‌عقب', 'Lookback']
+    ,['گروه', 'Cluster']
+    ,['سهم', 'Share']
+    ,['شیب Cubic نسبت به ATR', 'Cubic slope / ATR']
+    ,['بازده ٪', 'Return %']
+    ,['دامنه ٪', 'Range %']
+    ,['نسبت بدنه', 'Body ratio']
+    ,['حجم نسبی', 'Vol. relative']
+    ,['خطای K-means:', 'K-means error:']
+    ,['بستن پنجره', 'Close']
+    ,['اشکال‌زدایی / XRAY', 'DEBUG / XRAY']
+    ,['پنل را بکشید', 'Drag panel']
+    ,['لبهٔ رنگی بالای مستطیل ۳۰۰ کندلی یا پنجرهٔ کوچک‌تر را بکشید.', 'Drag the colored top edge of the 300-bar rectangle or the smaller window.']
+    ,['حداقل توافق', 'MIN SCORE']
+    ,['نمونهٔ تصویری پنجرهٔ انتخاب‌شده', 'Selected window image']
+    ,['دنبال‌کردن نمودار: روشن', 'Follow chart: ON']
+    ,['این پنجره انتخاب نشده است.', 'No window selected.']
+    ,['دادهٔ پنجره کامل نیست.', 'Window data is incomplete.']
+    ,['ماتریس‌ها از کندل‌های MT5 در پنجرهٔ X-ray استفاده می‌کنند؛ این پیش‌بینی CNN نیست. نمونه با برچسب انتخابی ذخیره می‌شود.', 'Matrices use the MT5 candles in the X-ray window; this is not a CNN prediction. The sample is saved with your selected label.']
+    ,['جست‌وجوی تاریخچهٔ MT5', 'DOWNLOAD MT5 HISTORY']
+    ,['نمادها (اسکرول کنید):', 'Symbols (scroll):']
+    ,['انتخاب همه', 'Select all']
+    ,['پاک‌کردن انتخاب', 'Clear selection']
+    ,['تایم‌فریم‌ها:', 'Timeframes:']
+    ,['شروع شد…', 'Started…']
+    ,['مدت تاریخچه (سال):', 'Requested history (years):']
+    ,['مقدار واقعی به تاریخچهٔ کارگزار و محدودیت کندل‌های MetaTrader بستگی دارد.', 'The actual range depends on broker history and MetaTrader candle limits.']
+    ,['مقدار گزارش‌شده باید عدد صحیح بین ۱ تا ۳۰ باشد.', 'Years must be a whole number from 1 to 30.']
+    ,['برچسب هر خوشه در هر اجرا دوباره محاسبه می‌شود. این گروه‌ها شباهت هستند، نه سیگنال خرید و فروش.', 'Cluster IDs are recalculated each run. They describe similarity and are not buy/sell signals.']
+    ,['پروفایل نامنظم / در حال شکل‌گیری', 'Irregular / developing']
+    ,['الگوی دو توزیعی', 'Double distribution']
+    ,['نامزد الگوی P', 'P-shaped candidate']
+    ,['نامزد الگوی b', 'b-shaped candidate']
+    ,['نامزد الگوی D', 'D-shaped candidate']
+    ,['مقدار موجود نیست', 'Unavailable']
+    ,['ناقص یا در دسترس نیست', 'Not complete or unavailable']
+    ,['هیچ نمایهٔ ذخیره‌شده‌ای در دسترس نیست.', 'No saved profile available.']
+    ,['روش', 'Method']
+    ,['تعداد کندل', 'Bars']
+    ,['تعداد نمونه', 'Samples']
+    ,['تعداد خوشه‌ها', 'Clusters']
+    ,['دنبالهٔ ۸۰ خوشهٔ اخیر', 'Recent 80-candle cluster sequence']
+    ,['صفحهٔ اشکال‌زدایی XRAY', 'DEBUG / XRAY']
+    ,['حداقل توافق', 'MIN SCORE']
+    ,['لبهٔ رنگی بالای مستطیل ۳۰۰ کندلی یا پنجرهٔ کوچک‌تر را بکشید.', 'Drag the colored top edge of the 300-bar rectangle or the smaller window.']
+    ,['پنجرهٔ تصویری انتخاب‌شده', 'Selected window image']
+    ,['فقط با کندل‌های بسته برازش می‌شود.', 'Fitted using closed candles only.']
+    ,['نه همهٔ ضرایب، بلکه چند نمونه از آن‌ها نمایش داده شده‌اند.', 'The individual coefficients shown are examples, not the complete set.']
+    ,['اطلاعات ذخیره‌شدهٔ مدل در دسترس نیست.', 'Model information is unavailable.']
+    ,['خلاصهٔ وزن‌ها برای مدل انتخابی واردشده در دسترس است.', 'Weight summaries are available for an imported selected-features model.']
+    ,['این مقدار درصد برد یا سود معامله نیست.', 'This value is not a trade win rate or profit.']
+    ,['تطبیق گزارش با مدل تأیید نشده است.', 'The report match to this model is unverified.']
+    ,['گزارش را وارد کنید و بررسی کنید به همین مدل تعلق دارد.', 'Import its Colab report and verify that it belongs to this model.']
+    ,['نمایش همهٔ آزمون‌ها', 'Show all trials']
+    ,['خروجی فقط پژوهشی است.', 'The output is for research only.']
+    ,['K-means · رژیم‌های بازار', 'K-means · Market Regimes']
+    ,['گروه‌بندی کندل‌های اخیر بر پایهٔ شیب Cubic، بازده، دامنه، بدنهٔ کندل و حجم نسبی Tick.', 'Groups recent candles by Cubic slope, return, range, candle body and relative tick volume.']
+    ,['دورهٔ بازنگری', 'Lookback']
+    ,['خوشه‌بندی کندل‌ها', 'Cluster candles']
+    ,['نماد و تایم‌فریم را انتخاب کنید و سپس خوشه‌بندی را اجرا کنید.', 'Choose a symbol and timeframe, then run clustering.']
+    ,['آخرین کندل:', 'latest candle:']
+    ,['کندل قابل استفاده', 'usable candles']
+    ,['ابتدا نماد و تایم‌فریم چارت را انتخاب کنید.', 'Select a chart symbol and timeframe first.']
+    ,['دورهٔ بازنگری باید بین ۱۰۰ تا ۳۰۰۰ کندل باشد.', 'Lookback must be from 100 to 3000 candles.']
+    ,['در حال خوشه‌بندی ', 'Clustering ']
+    ,['خوشه‌بندی کامل شد · ', 'K-means completed · ']
+    ,['خوشه · بذر تصادفی ثابت برای نتایج تکرارپذیر.', 'clusters · fixed random seed for repeatable results.']
+    ,['آمادهٔ خوشه‌بندی ', 'Ready to cluster ']
+    ,['را برای محاسبهٔ دوبارهٔ خوشه‌ها بزنید.', 'Press Cluster candles to recalculate.']
+    ,['کد شناسایی خوشه‌ها در هر اجرا دوباره محاسبه می‌شود. گروه‌ها شباهت را نشان می‌دهند، نه سیگنال خرید و فروش. شیب Cubic با کندل‌های بسته برازش می‌شود.', 'Cluster IDs are recalculated each run. They describe similarity and are not buy/sell signals. Cubic slope is fitted using closed candles only.']
+    ,['درگاه دانلود تاریخچهٔ MT5', 'DOWNLOAD MT5 HISTORY']
+    ,['نمادها (برای دیدن همه پیمایش کنید):', 'Symbols (scroll):']
+    ,['پاک‌کردن همهٔ انتخاب‌ها', 'Clear selection']
+    ,['دانلود مجدد و تکمیل فایل‌های موجود (نگه‌داشتن داده‌های قبلی)', 'Update and complete existing files (keep previous data)']
+    ,['شروع دریافت از MetaTrader 5', 'Start download from MetaTrader 5']
+    ,['سال‌های تاریخچهٔ درخواستی:', 'Requested history (years):']
+    ,['تاریخچهٔ واقعی به داده‌های کارگزار و سقف کندل‌های MetaTrader وابسته است.', 'The actual range depends on broker history and MetaTrader candle limits.']
+    ,['ردیف‌های ذخیره‌شده:', 'Saved rows:']
+    ,['خطای دریافت تاریخچه:', 'History download error:']
+    ,['برچسب نمایه · در حال شکل‌گیری', 'PROFILE SHAPE · DEVELOPING']
+    ,['برآوردی بر پایهٔ آخرین نشست ذخیره‌شدهٔ XAUUSD', 'Heuristic based on the latest saved XAUUSD session']
+    ,['سفید: ناحیهٔ ارزش · طلایی: نقطهٔ کنترل · خاکستری: بیرون ناحیهٔ ارزش', 'White: value area · gold: POC · grey: outside value']
+    ,['شکل نمایه تخمینی است و نوع روز را تأیید نمی‌کند.', 'Shape is an estimate, not a confirmed day type.']
+    ,['در این تصویر داده در دسترس نیست.', 'Not available in this data snapshot.']
+    ,['اطلاعات موجود از نمایهٔ ذخیره‌شدهٔ TPO', 'Available information from the saved TPO profile']
+    ,['گپ / مازاد / لبه', 'GAP / EXCESS / LEDGE']
+    ,['هنوز محاسبه نشده است.', 'Not calculated yet.']
+    ,['نمایه از تاریخچهٔ ذخیره‌شدهٔ XAUUSD در M15 ساخته می‌شود؛ عمق بازار زنده نیست.', 'The profile comes from saved XAUUSD M15 history; it is not live market depth.']
+    ,['آزمایش اختیاری برای مقایسهٔ ویژگی‌های OHLC و AMT است و مدل CNN فعلی را تغییر نمی‌دهد.', 'Optional experiment comparing OHLC and AMT features. It does not change the existing CNN model.']
+    ,['شروع یادگیری AMT', 'Start AMT learning']
+    ,['در حال ایجاد ویژگی‌های AMT از دادهٔ گذشته', 'Building causal AMT features']
+    ,['یادگیری AMT با موفقیت تمام شد؛ نتیجه‌ها در پایین آمده‌اند.', 'AMT learning completed · results are below']
+    ,['گزارش ذخیره‌شده:', 'Report:']
+    ,['اجازه‌دادن به بارگذاری مجدد فایل‌های موجود', 'Re-download existing files']
+    ,['خطای گزارش:', 'Report error:']
+    ,['کمترین قیمت هر کندل نسبت به بسته‌شدن آخرین کندل و نرمال‌شده با ATR.', 'Lowest price for each candle, relative to the final close and scaled by ATR.']
+    ,['قیمت پایانی هر کندل نسبت به بسته‌شدن آخرین کندل و نرمال‌شده با ATR.', 'Closing price for each candle, relative to the final close and scaled by ATR.']
+    ,['فاصلهٔ بدنهٔ کندل تا بیشینهٔ آن، نرمال‌شده با ATR.', 'Distance from the candle body to its high, scaled by ATR.']
+    ,['فاصلهٔ بدنهٔ کندل تا کمینهٔ آن، نرمال‌شده با ATR.', 'Distance from the candle body to its low, scaled by ATR.']
+    ,['قدر مطلق اختلاف قیمت بازشدن و بسته‌شدن، نرمال‌شده با ATR.', 'Absolute difference between open and close, scaled by ATR.']
+    ,['تعداد تیک‌های ثبت‌شدهٔ کارگزار برای هر کندل؛ در پنجرهٔ ورودی نرمال می‌شود و حجم معاملات متمرکز نیست.', 'Broker tick count for each candle, normalized within the input window; not centralized trade volume.']
+    ,['فاصلهٔ بسته‌شدن تا POC روزانهٔ حجم تیک، نرمال‌شده با ATR؛ ماسک دسترس‌پذیری نیز اضافه می‌شود.', 'Distance from close to the developing daily tick-volume POC, scaled by ATR; an availability mask is added.']
+    ,['فاصلهٔ بسته‌شدن تا POC روزانهٔ TPO، نرمال‌شده با ATR؛ ماسک دسترس‌پذیری نیز اضافه می‌شود.', 'Distance from close to the developing daily TPO POC, scaled by ATR; an availability mask is added.']
+    ,['فاصلهٔ علامت‌دار تا نزدیک‌ترین ناحیهٔ سفارش فعال و تأییدشده، نرمال‌شده با ATR؛ ماسک دسترس‌پذیری اضافه می‌شود.', 'Signed distance to the nearest confirmed active order block, scaled by ATR; an availability mask is added.']
+    ,['شانزده ویژگی علّی AMT: فاصله تا POC، VAH، VAL، پهنا و شکل ناحیهٔ ارزش، هم‌پوشانی با ارزش قبلی، جابه‌جایی POC، محل و گپ بازشدن و Initial Balance. برای هر کانال ماسک دسترس‌پذیری وجود دارد؛ شروع نشست و مدت IB از بالا قابل تنظیم و پیش‌نمایش است.', 'Sixteen causal AMT features: TPO POC/VAH/VAL, value-area width and shape, prior-value overlap, POC migration, opening location/gap and Initial Balance. Each channel has an availability mask. Session start and Initial Balance are configurable above and can be previewed before training.']
+    ,['چهار کانال one-hot از کدگذار K-means که فقط روی پیشوند آموزش برازش شده و سپس برای اعتبارسنجی، آزمون و پیش‌بینی زنده استفاده می‌شود.', 'Four one-hot channels from a K-means encoder fitted on the training prefix only, then reused for validation, test and live inference.']
+    ,['برازش لغزان Cubic روی ۹ کندل بستهٔ اخیر HLC3؛ نقطهٔ پایانی نسبت به بسته‌شدن آخر و ۳ ATR مقیاس می‌شود.', 'Rolling cubic fit to the last 9 closed HLC3 candles. Each input is the fitted endpoint, scaled relative to the last close by 3 ATR.']
+    ,['برازش لغزان Cubic روی ۲۱ کندل بستهٔ اخیر HLC3؛ نقطهٔ پایانی نسبت به بسته‌شدن آخر و ۳ ATR مقیاس می‌شود.', 'Rolling cubic fit to the last 21 closed HLC3 candles. Each input is the fitted endpoint, scaled relative to the last close by 3 ATR.']
+    ,['برازش لغزان Cubic روی ۳۰ کندل بستهٔ اخیر HLC3؛ نقطهٔ پایانی نسبت به بسته‌شدن آخر و ۳ ATR مقیاس می‌شود.', 'Rolling cubic fit to the last 30 closed HLC3 candles. Each input is the fitted endpoint, scaled relative to the last close by 3 ATR.']
+    ,['نرمال‌سازی', 'Normalization']
+    ,['ATR ثابت × ۳', 'Fixed ATR × 3']
+    ,['کمینه/بیشینهٔ پنجرهٔ قدیمی', 'Legacy window min/max']
+    ,['فاصله تا نزدیک‌ترین سطح Murrey', 'Murrey nearest distance']
+    ,['موقعیت مربع Murrey', 'Murrey square position']
+    ,['بیرون از مربع Murrey', 'Murrey outside square']
+    ,['بالاتر از مربع Murrey', 'Murrey above square']
+    ,['پایین‌تر از مربع Murrey', 'Murrey below square']
+    ,['حجم خرید', 'Buy volume']
+    ,['حجم فروش', 'Sell volume']
+    ,['قدرت', 'Power']
+    ,['POC حجم در دسترس', 'Volume POC available']
+    ,['POC TPO در دسترس', 'TPO POC available']
+    ,['ناحیهٔ سفارش در دسترس', 'OB available']
+    ,['کمک برای ', 'Help for ']
+    ,['پنجرهٔ Cubic به کندل', 'Cubic window in candles']
+    ,['برازش لغزان Cubic از HLC3 روی این تعداد کندل بسته (۴ تا ۱۲۸). نقطهٔ پایانی برازش ورودی مدل است و مدل با پنجرهٔ انتخاب‌شده آموزش می‌بیند.', 'Rolling cubic fit of HLC3 over this many closed candles (4–128). The fitted endpoint is an input; the model is trained using the chosen window.']
+    ,['هزینهٔ رفت‌وبرگشت باید بین صفر تا ۱۰۰۰ واحد قیمت مظنه باشد.', 'Round-trip cost must be from 0 to 1000 quote-price units.']
+    ,['شروع نشست AMT و Initial Balance معتبر را وارد کنید.', 'Set a valid AMT session start and Initial Balance first.']
+    ,['آماده‌سازی آزمایش نامزد:', 'Preparing candidate experiment:']
+    ,['نوت‌بوک برای ', 'Notebook for ']
+    ,['دانلود شد؛ همهٔ سلول‌ها را در Colab اجرا کنید و سپس مدل را وارد کنید.', 'downloaded. Run all cells in Colab, then import the selected-features model.']
+    ,['مدل زنده فقط پس از واردکردن فایل مدل تغییر می‌کند.', 'The live model changes only after import.']
+    ,['مدل اصلی از نرمال‌سازی مخصوص هر پنجره استفاده می‌کند. Visual Review Compare CNN نیز از همین مدل استفاده می‌کند.', 'Original model uses its original per-window normalization. Visual Review Compare CNN also uses this model.']
+    ,['از ورودی‌ها و ماسک‌های دقیق ذخیره‌شده در مدل واردشده استفاده می‌کند.', 'Uses the exact inputs and availability masks saved in the imported model.']
+    ,['تغییر تنظیمات آموزش مدل موجود را عوض نمی‌کند.', 'Changing training settings does not change an existing model.']
+    ,['این مدل برای نماد دیگری ذخیره شده است؛ برای استفاده به همان نماد بروید.', 'Switch to that symbol to use it.']
+    ,['برچسب:', 'Label:']
+    ,['خط زرد پایان پنجرهٔ ورودی را نشان می‌دهد.', 'The yellow line marks the end of the input.']
+    ,['دقت آزمون برای مدل اصلی در دسترس نیست.', 'Test accuracy: not available for the original model.']
+    ,['گزارش آزمون Colab داخل مدل ذخیره شده است.', 'Colab test (stored in this model)']
+    ,['گزارش Colab به‌صورت دستی انتخاب شده است؛ تطبیقش با مدل تأیید نشده و امتیاز کلاس‌ها گرد شده‌اند.', 'Colab report (manually selected; match to model unverified; class scores rounded)']
+    ,['بازده فرضی:', 'assumed return:']
+    ,['عامل سود:', 'profit factor']
+    ,['ورود با قیمت بازشدن بعدی و خروج پس از ۲۰ کندل؛ اندازهٔ لات و پرشدن دقیق کارگزار لحاظ نمی‌شود.', 'Next-open entry, close after 20 bars; excludes lot sizing and exact broker fills.']
+    ,['دقت:', 'Accuracy']
+    ,['تعادل:', 'Balanced accuracy']
+    ,['دوره:', 'Period:']
+    ,['بر اساس کلاس:', 'By class:']
+    ,['پیش‌بینی نشده', 'unavailable']
+    ,['پیش‌بینی‌ای وجود ندارد', 'no predictions']
+    ,['نمونهٔ واقعی وجود ندارد', 'no actual examples']
+    ,['آماده‌سازی گزارش مدل ناموفق بود.', 'Could not prepare the model report.']
+    ,['مدل برای این نماد بارگذاری شد.', 'Model ready for this chart.']
+    ,['پنجرهٔ تحلیل Cubic', 'Cubic analysis window']
+    ,['همهٔ ورودی‌ها از جمله Cubic و ماسک‌ها به دو شاخه وارد می‌شوند.', 'All selected inputs enter both branches, including Cubic and masks.']
+    ,['خط یکپارچه: GASF؛ خط‌چین: مقادیر خام.', 'Solid: GASF; dashed: 32 values.']
+    ,['Cubic از نقاط برازش‌شدهٔ گذشته استفاده می‌کند و ادامهٔ آینده را وارد مدل نمی‌کند.', 'Cubic uses past fitted endpoints, not its future projection.']
+    ,['مدل فعال تا آموزش و واردکردن تغییر نمی‌کند.', 'The active model does not change until training and import.']
+    ,['آخرین به‌روزرسانی:', 'Updated:']
+    ,['دریافت:', 'Fetch:']
+    ,['مدت کندل', 'Period']
+    ,['جعبه (پیپ)', 'Box (pips)']
+    ,['وارونگی', 'Reversal']
+    ,['ضریب ATR', 'ATR multiplier']
+    ,['اشکال‌زدایی XRAY', 'XRAY LEG']
+    ,['بازبینی دیداری', 'VISUAL REVIEW']
+    ,['نمایش زندهٔ Cubic', 'CUBIC LIVE']
+    ,['تنظیمات', 'Settings']
+    ,['ذخیره و اعمال', 'Save & Apply']
+    ,['لغو', 'Cancel']
+    ,['پس‌زمینه', 'Background']
+    ,['کندل صعودی', 'Up Candle']
+    ,['کندل نزولی', 'Down Candle']
+    ,['دکمهٔ تنظیمات چارت و XRAY', 'Chart & XRAY Settings']
+    ,['عنوان تنظیمات چارت و XRAY', 'Chart & XRAY Settings']
+    ,['افزودن اندیکاتور', 'Add indicator']
+    ,['نماد کارگزار اضافه نشد:', 'Could not add symbol:']
+    ,['خطای نمودار:', 'Chart error:']
+    ,['در حال دریافت تاریخچه…', 'Loading history…']
+    ,['در حال دریافت کندل‌ها…', 'Loading candles…']
+    ,['نماد و تایم‌فریم را انتخاب کنید.', 'Select a symbol and timeframe.']
+    ,['درصدهای خروجی احتمال کالیبره‌شده نیستند.', 'These scores are not calibrated probabilities.']
+    ,['نتیجه صرفاً برای پژوهش است و سیگنال معامله نیست.', 'This result is for research, not a trade signal.']
+    ,['برای هر کلاس جداگانه نتیجه‌ای گزارش نشده است.', 'Per-class scores are not reported.']
+    ,['توضیحات ویژگی‌ها', 'Feature descriptions']
+    ,['توضیح روش', 'Method explanation']
+    ,['راهنمای مدل', 'Model help']
+    ,['ارزش بازار', 'MARKET STRUCTURE']
+    ,['ناحیهٔ ارزش', 'VALUE AREA']
+    ,['محدودهٔ اولیه', 'INITIAL BALANCE']
+    ,['نمایهٔ TPO', 'TPO PROFILE']
+    ,['جزئیات نمایه', 'PROFILE DETAILS']
+    ,['تنظیمات نمایه', 'PROFILE SETTINGS']
+    ,['یادگیری ویژگی‌ها', 'FEATURE LEARNING']
+    ,['شکل:', 'Shape:']
+    ,['چولگی:', 'Skew:']
+    ,['ناحیهٔ ارزش:', 'Value area:']
+    ,['گام زمانی', 'Fold']
+    ,['روش جست‌وجو', 'Method']
+    ,['امتیاز متوازن سه‌کلاسه', 'Macro-F1']
+    ,['بذر تصادفی ثابت', 'fixed random seed']
+    ,['برای تکرارپذیری نتایج', 'for repeatable results']
+    ,['دکمهٔ خوشه‌بندی کندل‌ها را برای محاسبهٔ دوباره بزنید.', 'Press Cluster candles to recalculate.']
+    ,['نقطهٔ کنترل بازار', 'POC']
+    ,['مرز بالای ناحیهٔ ارزش', 'VAH']
+    ,['مرز پایین ناحیهٔ ارزش', 'VAL']
+    ,['سقف محدودهٔ اولیه', 'IB HIGH']
+    ,['کف محدودهٔ اولیه', 'IB LOW']
+    ,['تم و رنگ‌ها', 'THEME / COLORS']
+    ,['هشدارهای صوتی', 'AUDIO ALARMS']
+    ,['به‌روزرسانی دوره‌ای', 'POLLING']
+    ,['حجم هشدار', 'Alarm Volume']
+    ,['آزمایش صدا', 'TEST PING']
+    ,['دورهٔ به‌روزرسانی (میلی‌ثانیه)', 'Refresh Interval (ms)']
+    ,['نام نماد کارگزاری را دقیق وارد کنید، پسوند را هم بنویسید:', 'Enter the exact broker symbol, including any suffix:']
+    ,['به Market Watch متاتریدر ۵ اضافه شد. نمودار بعد از آماده‌شدن داده باز می‌شود.', 'Added to MetaTrader 5 Market Watch. The chart will open when the data is available.']
+    ,['خروجی پژوهش تاریخی است، نه سود زنده یا تضمین.', 'Historical research metrics, not live profit or a guarantee.']
+    ,['نمونه‌های تاریخی:', 'Historical examples:']
+    ,['پیش‌نمایش یک برچسب خودکار', 'Preview one auto label']
+    ,['نمونهٔ خودکار پیدا نشد.', 'No auto-label example was found.']
+    ,['برچسب خودکار:', 'Auto label:']
+    ,['هزینهٔ فرضی رفت‌وبرگشت', 'Assumed round-trip cost']
+    ,['شبکهٔ ورودی آموزش', 'Training input network']
+    ,['قیمت و ساختار', 'Price and structure']
+    ,['قیمت بازشدن', 'Open']
+    ,['بیشینه', 'High']
+    ,['کمینه', 'Low']
+    ,['نمایش نمایهٔ TPO در زمان نشست روی نمودار اصلی', 'Show the TPO profile at its session time on the main chart']
+    ,['اندازهٔ بدنه', 'Body']
+    ,['سایهٔ بالا', 'Upper wick']
+    ,['سایهٔ پایین', 'Lower wick']
+    ,['شیب Cubic / ATR', 'Cubic slope / ATR']
+    ,['بازده ٪', 'Return %']
+    ,['دامنه ٪', 'Range %']
+    ,['نسبت بدنهٔ کندل', 'Body ratio']
+    ,['حجم نسبی تیک', 'Vol. relative']
+    ,['ویژگی‌های OHLC به‌علاوهٔ ویژگی AMT', 'OHLC + AMT']
+    ,['ویژگی‌های پایهٔ OHLC', 'OHLC baseline']
+    ,['دادهٔ تاریخچه برای این نماد نیاز است.', 'History for this symbol is required.']
+    ,['نوت‌بوک آماده شد.', 'Notebook prepared.']
+    ,['ورود به Colab لازم است.', 'Open Colab to run the notebook.']
+    ,['این پیش‌بینی احتمال کالیبره‌شده نیست.', 'This prediction is not a calibrated probability.']
+    ,['مدل در حال بارگذاری است.', 'Model is loading.']
+    ,['برچسب مدل و برچسب مقایسه هماهنگ نیستند.', 'The model label rule does not match the comparison label rule.']
+    ,['مدل با خط پایه مقایسه نشده است.', 'The model has not been compared with a baseline.']
+    ,['آزمایش کامل نیست.', 'The experiment is incomplete.']
+    ,['یادگیری زمان پیشنهادی جلسه', 'LEARN A SESSION RECOMMENDATION']
+    ,['شروع بهترین زمان جلسه', 'Find best session time']
+    ,['بهترین زمان شروع جلسه بر اساس تاریخچه', 'Compare all 24 UTC session starts on historical XAUUSD M15 data. The result is a research candidate, not a guaranteed profitable time, and it does not replace the CNN model.']
+    ,['نامزد تاریخی: ', 'Historical candidate: ']
+    ,['ساعت UTC · امتیاز Macro-F1 اعتبارسنجی ', ':00 UTC · validation Macro-F1 ']
+    ,['افزایش نسبت به OHLC: ', 'Lift over paired OHLC: ']
+    ,['AMT در این بخش اعتبارسنجی بهتر بود.', 'AMT improved this validation slice.']
+    ,['AMT در این بخش اعتبارسنجی از OHLC بهتر نبود.', 'AMT did not beat OHLC on this validation slice.']
+    ,['AMT روی نمودار از این جلسه استفاده می‌کند.', 'AMT on chart will use this candidate session.']
+    ,['نامزد AMT ', 'AMT candidate ']
+    ,['نمایهٔ TPO ', 'TPO profile ']
+    ,['برای پیشنهاد زمان جلسه، یادگیری AMT را اجرا کنید', 'run AMT learning for a session suggestion']
+    ,['یادداشت یادگیری: این نمودار ورودی‌های انتخاب‌شده برای آموزش بعدی را نشان می‌دهد. این ورودی‌ها فقط پس از آموزش در Colab و واردکردن فایل مدل هماهنگ در Live فعال می‌شوند.', 'Learning note: This diagram shows the inputs selected for a future training run. They become active in Live only after training in Colab and importing the matching model file.']
+    ,['یادداشت یادگیری Live: مدل اصلی CNN برای نمودارهای پشتیبانی‌شدهٔ XAUUSD M15 قابل اجراست. ویژگی‌های تازهٔ AMT، Cubic یا ورودی‌های انتخابی فقط با انتخاب‌کردن یاد گرفته نمی‌شوند؛ مدل هماهنگ را در Colab آموزش بده و فایل npz آن را وارد کن تا Live از آن‌ها استفاده کند.', 'Live learning note: The Original CNN is available for supported XAUUSD M15 charts. New AMT, Cubic, or other selected inputs are not learned just by selecting them; train the matching model in Colab and import its .npz file before Live can use them.']
   ];
+  translations.push(
+    ['سبک نمودار', 'Chart style'],
+    ['تنظیمات اندیکاتورها', 'Indicator settings'],
+    ['اندیکاتورها · تنظیمات نمودار', 'Indicators · chart settings'],
+    ['هر لایه تنظیمات و رنگ‌های مستقل دارد. VWAP از دوره‌های روزانه یا هفتگی استفاده می‌کند. تغییرات بلافاصله ذخیره می‌شوند.', 'Each layer has independent settings and colors. VWAP uses daily or weekly periods. Changes are saved immediately.'],
+    ['کندل‌ها', 'Candles'],
+    ['اندیکاتورها', 'Indicators'],
+    ['سطوح و نشست‌ها', 'Levels & Sessions'],
+    ['دریافت تاریخچه', 'HISTORY DOWNLOAD'],
+    ['رسم', 'DRAWING'],
+    ['فیبوناچی / نمایه‌ها · تحلیل', 'FIBO / PROFILES · ANALYSIS'],
+    ['انتخاب و جابه‌جایی ترسیم‌ها؛ برای بزرگ‌نمایی از چرخ ماوس استفاده کنید', 'Select and move drawings; use the mouse wheel to zoom'],
+    ['مستطیل: دو نقطه روی نمودار انتخاب کنید', 'Rectangle: select two points on the chart'],
+    ['کپی مستطیل انتخاب‌شده', 'Copy the selected rectangle'],
+    ['خط روند: نقاط شروع و پایان را انتخاب کنید', 'Trendline: choose the start and end points'],
+    ['متن: متن را وارد کنید و روی نمودار کلیک کنید', 'Text: enter text and click the chart'],
+    ['خط افقی در قیمت انتخاب‌شده', 'Horizontal line at the selected price'],
+    ['خط و برچسب قیمت', 'Price line and label'],
+    ['ویرایش متن انتخاب‌شده', 'Edit the selected text'],
+    ['حذف ترسیم انتخاب‌شده', 'Delete the selected drawing'],
+    ['ذخیرهٔ نمودار و ترسیم‌ها به‌صورت تصویر', 'Save the chart and drawings as an image'],
+    ['ذخیرهٔ نمای نمودار با پنل‌ها و ابزارهای قابل مشاهده', 'Save the chart view with its visible panels and tools'],
+    ['فیبوناچی NDS: سطوح ۰٪، ۸۶.۴٪ و ۱۰۰٪', 'NDS Fibonacci: 0%, 86.4% and 100% levels'],
+    ['فیبوناچی استاندارد و سطوح سفارشی', 'Standard Fibonacci and custom levels'],
+    ['نمایهٔ حجم محدوده: دو نقطه انتخاب کنید', 'Range volume profile: select two points'],
+    ['TPO: زمان در قیمت برای محدودهٔ انتخاب‌شده', 'TPO: time at price for the selected range'],
+    ['رسم سناریوی نسبت سود به زیان خرید یا فروش؛ فقط برای نمایش روی نمودار', 'Draw a long or short risk/reward scenario; chart display only'],
+    ['برای بازکردن تنظیمات، ابزاری را انتخاب کنید؛ برای ویرایش، یک ترسیم را انتخاب کنید.', 'Select a tool to open its settings; select a drawing to edit it.'],
+    ['فیلتر انحنای XRAY', 'XRAY CURVATURE FILTER'],
+    ['انحنای k (ε = kσ/N²)', 'Curvature k (ε = kσ/N²)'],
+    ['مقدار k باید مثبت باشد؛ این تنظیم برای ریشه‌های Cubic در حالت XRAY LIVE اعمال می‌شود.', 'k must be positive; applies to XRAY LIVE mode cubic roots.'],
+    ['راهنمای محاسبه', 'Calculation guide'],
+    ['برای ادامه یک تایم‌فریم اضافه کنید.', 'Add a timeframe to continue.'],
+    ['این دوره را جداگانه تنظیم کنید', 'Configure this period independently'],
+    ['این تایم‌فریم را جداگانه تنظیم کنید', 'Configure this timeframe independently'],
+    ['پس از فعال‌سازی، هشدارها از کندل‌های تازه بسته‌شده استفاده می‌کنند و در برنامه صدا پخش می‌شود.', 'After enabling, alerts use newly closed candles and play a sound inside the application.'],
+    ['هفته از دوشنبه ساعت ۰۰:۰۰ به وقت UTC شروع می‌شود', 'Week starts Monday 00:00 UTC'],
+    ['روز از ساعت ۰۰:۰۰ به وقت UTC شروع می‌شود', 'Day starts 00:00 UTC'],
+    ['رگرسیون خطی بر آخرین کندل‌های بسته‌شده محاسبه می‌شود؛ پهنای کانال از انحراف معیار باقیمانده‌ها استفاده می‌کند. برازش با رسیدن کندل‌های جدید تغییر می‌کند.', 'Linear regression over the latest closed candles; channel width uses the standard deviation of residuals. The fit changes as new candles arrive.'],
+    ['VWAP روزانه از ساعت ۰۰:۰۰ UTC و VWAP هفتگی از دوشنبه ساعت ۰۰:۰۰ UTC شروع می‌شود. HLC3 با حجم تیک وزن‌دهی می‌شود، نه حجم واقعی بازار. باندها از انحراف معیار وزنی با ضرایب مستقل ۲ و ۳ استفاده می‌کنند.', 'Daily VWAP starts at 00:00 UTC and weekly VWAP at Monday 00:00 UTC. HLC3 is weighted by tick volume, not actual market volume. Bands use the weighted standard deviation with independent multipliers of 2 and 3.'],
+    ['شکاف سه‌کندلی: در شکاف صعودی کف کندل سوم بالاتر از سقف کندل اول است؛ در حالت نزولی برعکس است. ناحیه پس از بسته‌شدن کندل سوم ظاهر می‌شود و با پرشدن کامل پایان می‌یابد.', 'A three-candle gap: for a bullish gap, the third candle low is above the first candle high; the bearish case is reversed. The zone appears after the third candle closes and ends when completely filled.'],
+    ['آخرین کندل مخالف پیش از بسته‌شدن قیمت فراتر از سقف یا کف اخیر، با بدنه‌ای مطابق آستانهٔ ATR. ناحیه کل دامنهٔ آن کندل را پوشش می‌دهد، پس از تأیید ظاهر می‌شود و با بسته‌شدن فراتر از مرز دور باطل می‌شود.', 'The last opposing candle before price closes beyond recent highs or lows with a body meeting the ATR threshold. The zone covers that candle’s full range and appears at confirmation; a close beyond the far boundary invalidates it.'],
+    ['شروع نشست UTC باید عددی بین ۰ تا ۲۳ باشد.', 'Session start must be between 0 and 23 UTC.'],
+    ['نمایه در دسترس نیست:', 'Profile unavailable:'],
+    ['نمایهٔ ذخیره‌شده‌ای در دسترس نیست.', 'No saved profile available.'],
+    ['در انتظار نمایه', 'Waiting for profile'],
+    ['کامل نشده یا در دسترس نیست', 'Not complete or unavailable'],
+    ['داده‌های نشست', 'SESSION DATA'],
+    [' کندل M15 · دوره‌های ۳۰ دقیقه‌ای TPO', ' M15 bars · 30 min TPO brackets'],
+    ['صفحهٔ ', 'PG '],
+    ['نامزد نمایهٔ D شکل', 'D-shaped candidate'],
+    ['نامزد نمایهٔ P شکل', 'P-shaped candidate'],
+    ['نامزد نمایهٔ b شکل', 'b-shaped candidate'],
+    ['توزیع دوگانه', 'Double distribution'],
+    ['نامنظم / در حال شکل‌گیری', 'Irregular / developing'],
+    ['آخرین کندل ذخیره‌شده:', 'Last saved bar:'],
+    ['ساختار نشست', 'SESSION ANATOMY'],
+    ['بازشدن / شکاف / نقاط انتهایی', 'OPEN / GAP / EXTREMES'],
+    ['موقعیت بازشدن / زمینهٔ حراج', 'OPENING / AUCTION CONTEXT'],
+    ['نشست را تنظیم کنید و سطوح ذخیره‌شدهٔ آن را روی نمودار نمایش دهید.', 'Configure the session and display its saved levels on the chart.'],
+    ['نمایه را به‌روزرسانی کنید', 'Update profile'],
+    ['شروع نشست UTC', 'Session start UTC'],
+    ['اندازهٔ ردیف:', 'Row size:'],
+    ['ناحیهٔ ارزش: ۷۰٪ از TPOها', 'Value area: 70% of TPOs'],
+    ['رادار و نمایه', 'RADAR & PROFILE'],
+    ['تنظیمات و یادگیری', 'SETTINGS & LEARNING'],
+    ['ساختار بازار AMT · داده‌های ذخیره‌شده', 'AMT market structure · saved data'],
+    ['درباره', 'About'],
+    ['درباره CNN Vision Lab', 'About CNN Vision Lab'],
+    ['بستن درباره', 'Close About'],
+    ['سازنده:', 'Creator:'],
+    ['نرم‌افزار پژوهشی برای نمایش بازار و یادگیری ماشین.', 'Research software for market visualization and machine learning.'],
+    ['کد پروژه: مجوز MIT. اجزای شخص ثالث مجوزهای خود را دارند.', 'Project code: MIT License. Third-party components retain their own licenses.'],
+    ['صفحهٔ قبلی', 'Previous page'],
+    ['صفحهٔ بعدی', 'Next page']
+  );
   const enToFa = new Map(translations.map(([fa, en]) => [en, fa]));
   const faToEn = new Map(translations);
   const state = { language: localStorage.getItem('cnn_vision_language') === 'fa' ? 'fa' : 'en' };
@@ -1168,11 +1749,13 @@ function calculateTimePriceOpportunity(candles, {periodMinutes=30,rowPips=0,pip=
   }
   function translateNode(node) {
     if (node.nodeType === Node.TEXT_NODE) {
+      if (node.parentElement?.closest('style, script, textarea')) return;
       const next = convert(node.nodeValue);
       if (next !== node.nodeValue) node.nodeValue = next;
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (node.matches('style, script, textarea')) return;
     for (const attr of ['placeholder','title','aria-label']) {
       if (node.hasAttribute(attr)) {
         const next = convert(node.getAttribute(attr));
@@ -1184,23 +1767,29 @@ function calculateTimePriceOpportunity(candles, {periodMinutes=30,rowPips=0,pip=
   function apply(language, persist = true) {
     state.language = language === 'fa' ? 'fa' : 'en';
     if (persist) localStorage.setItem('cnn_vision_language', state.language);
+    observer.disconnect();
     translateNode(document.body);
+    observer.takeRecords();
+    observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
     const select = document.getElementById('sLanguage');
     if (select) select.value = state.language;
     document.documentElement.lang = state.language;
+    // Language changes translate text only. Keep the app's chart and panel layout stable.
     document.documentElement.dir = 'ltr';
   }
   const observer = new MutationObserver(records => {
+    observer.disconnect();
     for (const record of records) {
       if (record.type === 'characterData') translateNode(record.target);
       for (const node of record.addedNodes || []) translateNode(node);
     }
+    observer.takeRecords();
+    observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
   });
   const nativeAlert = window.alert.bind(window);
   const nativeConfirm = window.confirm.bind(window);
   window.alert = message => nativeAlert(convert(String(message)));
   window.confirm = message => nativeConfirm(convert(String(message)));
-  observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
   window.cnnLanguage = {get: () => state.language, set: apply};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(state.language, false), {once:true});
   else apply(state.language, false);

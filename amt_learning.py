@@ -11,6 +11,7 @@ import os
 import threading
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
@@ -270,25 +271,25 @@ def _ohlc_features(frame: pd.DataFrame) -> np.ndarray:
     return features.astype(np.float32)
 
 
-def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progress_callback=None) -> dict:
+def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progress_callback=None, symbol='XAUUSD', row_size=ROW_SIZE) -> dict:
     if not 0 <= session_start_hour <= 23:
         raise ValueError('Session start hour must be from 0 to 23 UTC.')
     if ib_minutes not in (30, 60, 90, 120):
         raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
     if progress_callback:
-        progress_callback(8, 'Reading and validating XAUUSD M15 history')
+        progress_callback(8, f'Reading and validating {symbol} M15 history')
     frame = _read_history(path)
     base = _ohlc_features(frame)
     if progress_callback:
         progress_callback(12, 'Building causal TPO, Value Area and Initial Balance features')
-    amt = _amt_features(frame, session_start_hour, ib_minutes, progress_callback)
+    amt = _amt_features(frame, session_start_hour, ib_minutes, progress_callback, row_size=row_size)
     close = frame.close.to_numpy(float)
     delta = np.full(len(frame), np.nan)
     delta[:-HORIZON] = close[HORIZON:] - close[:-HORIZON]
-    session_day = np.floor_divide(frame.time.to_numpy(np.int64) - session_start_hour * 3600, 86400)
-    ranges = frame.assign(_day=session_day).groupby('_day').agg(_high=('high', 'max'), _low=('low', 'min'))
+    utc_day = np.floor_divide(frame.time.to_numpy(np.int64), 86400)
+    ranges = frame.assign(_day=utc_day).groupby('_day').agg(_high=('high', 'max'), _low=('low', 'min'))
     ranges['_adr'] = (ranges['_high'] - ranges['_low']).shift(1).rolling(ADR_DAYS, min_periods=ADR_DAYS).mean()
-    adr = pd.Series(session_day).map(ranges['_adr']).to_numpy(float)
+    adr = pd.Series(utc_day).map(ranges['_adr']).to_numpy(float)
     threshold = ADR_MULTIPLIER * adr
     labels = np.where(delta > threshold, 2, np.where(delta < -threshold, 0, 1)).astype(np.int64)
     valid = np.isfinite(delta) & np.isfinite(threshold) & np.isfinite(base).all(axis=1) & np.isfinite(amt).all(axis=1)
@@ -332,18 +333,83 @@ def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progres
                                  for name, value in zip(AMT_FEATURES, importance)], key=lambda item: item['mean_tree_importance'], reverse=True)
     return {
         'method': 'causal TPO/IB/value-migration features vs OHLC-only baseline; same RandomForest and same walk-forward folds',
-        'symbol': 'XAUUSD', 'timeframe': 'M15', 'history_rows': len(frame),
+        'symbol': symbol, 'timeframe': 'M15', 'history_rows': len(frame),
         'history_start_utc': int(frame.time.iloc[0]), 'history_end_utc': int(frame.time.iloc[-1]),
         'session_start_utc_hour': session_start_hour, 'initial_balance_minutes': ib_minutes,
-        'tpo_bracket_minutes': TPO_MINUTES, 'fixed_price_row_size': ROW_SIZE,
+        'tpo_bracket_minutes': TPO_MINUTES, 'fixed_price_row_size': row_size,
         'value_area_fraction': VALUE_AREA_FRACTION, 'value_area_fraction_is_probability': False,
-        'label': '20-bar close displacement vs +/-0.20 * ADR of previous 20 observed session-days; zero costs',
+        'label': '20-bar close displacement vs +/-0.20 * ADR of previous 20 observed UTC days; zero costs',
         'folds': 5, 'final_holdout_fraction': .15, 'final_holdout_scored': False,
         'valid_samples': int(len(anchors)), 'ohlc_only_mean_macro_f1': base_f1,
         'ohlc_plus_amt_mean_macro_f1': amt_f1, 'macro_f1_delta_amt_minus_ohlc': amt_f1 - base_f1,
         'ohlc_only_folds': base_results, 'ohlc_plus_amt_folds': amt_results,
         'amt_feature_importance': feature_importance,
         'interpretation': 'AMT adds validation value only if the paired OHLC+AMT scores improve consistently across folds. Tree importance is descriptive, not causal. Validation scores are not calibrated probabilities.',
+    }
+
+
+def recommend_session_start(path: Path, ib_minutes: int = 60, progress_callback=None, row_size=ROW_SIZE) -> dict:
+    """Compare UTC session starts on a purged walk-forward validation slice.
+
+    This is a research ranking, not a claim that the selected session is
+    profitable. The final 15% remains untouched; candidates are selected on
+    the 70%-85% interval after training on the earlier 40%-70% interval.
+    """
+    if ib_minutes not in (30, 60, 90, 120):
+        raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
+    frame = _read_history(path)
+    base = _ohlc_features(frame)
+    close = frame.close.to_numpy(float)
+    delta = np.full(len(frame), np.nan)
+    delta[:-HORIZON] = close[HORIZON:] - close[:-HORIZON]
+    # Keep the prediction target identical across candidate AMT session starts.
+    # Candidate hour changes profile features only; ADR labels remain on UTC days.
+    utc_day = np.floor_divide(frame.time.to_numpy(np.int64), 86400)
+    utc_ranges = frame.assign(_day=utc_day).groupby('_day').agg(_high=('high', 'max'), _low=('low', 'min'))
+    utc_ranges['_adr'] = (utc_ranges['_high'] - utc_ranges['_low']).shift(1).rolling(ADR_DAYS, min_periods=ADR_DAYS).mean()
+    adr = pd.Series(utc_day).map(utc_ranges['_adr']).to_numpy(float)
+    threshold = ADR_MULTIPLIER * adr
+    labels = np.where(delta > threshold, 2, np.where(delta < -threshold, 0, 1)).astype(np.int64)
+    n = len(frame)
+    split_train = int(n * .70)
+    split_valid = int(n * .85)
+    candidates = []
+    for candidate_number, session_hour in enumerate(range(24), start=1):
+        amt = _amt_features(frame, session_hour, ib_minutes, row_size=row_size)
+        valid = np.isfinite(delta) & np.isfinite(threshold) & np.isfinite(base).all(axis=1) & np.isfinite(amt).all(axis=1)
+        train = np.flatnonzero(valid & (np.arange(n) < split_train - HORIZON))
+        validation = np.flatnonzero(valid & (np.arange(n) >= split_train) & (np.arange(n) < split_valid - HORIZON))
+        if len(train) < 1000 or len(validation) < 300:
+            raise ValueError(f'Not enough complete samples to rank UTC session starts ({len(train):,} train, {len(validation):,} validation).')
+        matrix = np.column_stack((base, amt)).astype(np.float32)
+        model = RandomForestClassifier(n_estimators=64, max_depth=8, min_samples_leaf=30,
+                                       class_weight='balanced_subsample', random_state=700 + session_hour, n_jobs=2)
+        model.fit(matrix[train], labels[train])
+        predicted = model.predict(matrix[validation])
+        macro_f1 = float(f1_score(labels[validation], predicted, labels=[0, 1, 2], average='macro', zero_division=0))
+        baseline = RandomForestClassifier(n_estimators=64, max_depth=8, min_samples_leaf=30,
+                                          class_weight='balanced_subsample', random_state=1700 + session_hour, n_jobs=2)
+        baseline.fit(base[train], labels[train])
+        baseline_predicted = baseline.predict(base[validation])
+        baseline_f1 = float(f1_score(labels[validation], baseline_predicted, labels=[0, 1, 2], average='macro', zero_division=0))
+        candidates.append({'session_start_utc_hour': session_hour, 'ib_minutes': ib_minutes,
+                           'validation_macro_f1': macro_f1, 'ohlc_baseline_macro_f1': baseline_f1,
+                           'lift_over_ohlc': macro_f1 - baseline_f1, 'validation_samples': int(len(validation)),
+                           'train_samples': int(len(train))})
+        if progress_callback:
+            progress_callback(3 + 55 * candidate_number / 24,
+                              f'Comparing UTC session starts · {candidate_number}/24')
+    candidates.sort(key=lambda item: (item['lift_over_ohlc'], item['validation_macro_f1'], -item['session_start_utc_hour']), reverse=True)
+    best = candidates[0]
+    return {
+        'method': '24 UTC session starts compared with OHLC + causal AMT features on one purged chronological validation slice',
+        'selection_metric': 'AMT minus paired OHLC validation macro-F1', 'selection_interval': '70%-85% of history',
+        'training_interval': '40%-70% of history', 'final_holdout_scored': False,
+        'ib_minutes': ib_minutes, 'best_session_start_utc_hour': best['session_start_utc_hour'],
+        'best_validation_macro_f1': best['validation_macro_f1'],
+        'best_lift_over_ohlc': best['lift_over_ohlc'],
+        'top_candidates': candidates[:5], 'all_candidates': candidates,
+        'interpretation': 'The top hour is a research candidate only. It is not a profitable-session guarantee; confirm it on the untouched final holdout and later data.'
     }
 
 
@@ -358,35 +424,40 @@ class AMTLearningService:
         with self.lock:
             return dict(self.state)
 
-    def start(self, symbol: str = 'XAUUSD', session_start_hour: int = 1, ib_minutes: int = 60) -> dict:
-        if symbol.upper() != 'XAUUSD':
-            raise ValueError('AMT learning currently uses XAUUSD M15 history.')
-        if not 0 <= int(session_start_hour) <= 23:
-            raise ValueError('Session start must be an hour from 0 to 23 UTC.')
+    def start(self, symbol: str = 'XAUUSD', session_start_hour=1, ib_minutes: int = 60, row_size=ROW_SIZE) -> dict:
+        if not isinstance(symbol, str) or not symbol.strip() or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
+            raise ValueError('Invalid symbol.')
+        symbol = symbol.strip()
+        if not np.isfinite(row_size) or row_size <= 0:
+            raise ValueError('Invalid AMT row size.')
+        automatic = session_start_hour == 'auto'
+        if not automatic and not 0 <= int(session_start_hour) <= 23:
+            raise ValueError('Session start must be an hour from 0 to 23 UTC, or auto.')
         if int(ib_minutes) not in (30, 60, 90, 120):
             raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
         with self.lock:
             if self.state['running']:
                 raise ValueError('AMT learning is already running.')
-            self.state = {'running': True, 'stage': 'starting', 'message': 'Preparing XAUUSD M15 history', 'progress': 1, 'error': '', 'result': None}
-        threading.Thread(target=self._run, args=(int(session_start_hour), int(ib_minutes)), daemon=True, name='amt-learning').start()
+            self.state = {'running': True, 'stage': 'starting', 'message': f'Preparing {symbol} M15 history', 'symbol': symbol, 'progress': 1, 'error': '', 'result': None}
+        threading.Thread(target=self._run, args=(symbol, None if automatic else int(session_start_hour), int(ib_minutes), row_size), daemon=True, name='amt-learning').start()
         return self.status()
 
     def _update(self, **fields):
         with self.lock:
             self.state.update(fields)
 
-    def _run(self, session_start_hour: int, ib_minutes: int):
-        path = self.history_dir / 'XAUUSD_M15.csv'
+    def _run(self, symbol, session_start_hour, ib_minutes: int, row_size):
+        from history_download_service import safe_symbol_filename
+        path = self.history_dir / (safe_symbol_filename(symbol) + '_M15.csv')
         try:
             if not path.exists():
-                self._update(stage='download', message='Downloading XAUUSD M15 history from MetaTrader 5')
+                self._update(stage='download', message=f'Downloading {symbol} M15 history from MetaTrader 5')
                 current = self.downloader.status()
                 if current.get('running'):
                     while self.downloader.status().get('running'):
                         time.sleep(1)
                 if not path.exists():
-                    self.downloader.start(['XAUUSD'], ['M15'], force=False)
+                    self.downloader.start([symbol], ['M15'], force=False)
                     while True:
                         current = self.downloader.status()
                         if not current.get('running'):
@@ -395,12 +466,21 @@ class AMTLearningService:
                             break
                         total = max(1, int(current.get('total', 0)))
                         done = int(current.get('done', 0))
-                        self._update(progress=round(10 * done / total), message=f"Downloading XAUUSD M15 · {done}/{total} · {current.get('current', '')}")
+                        self._update(progress=round(10 * done / total), message=f"Downloading {symbol} M15 · {done}/{total} · {current.get('current', '')}")
                         time.sleep(1)
-            self._update(stage='learning', progress=8, message='Starting causal AMT feature build')
-            result = learn(path, session_start_hour, ib_minutes,
-                           progress_callback=lambda value, message: self._update(stage='learning', progress=round(value), message=message))
-            report = self.history_dir / 'amt_learning_report.json'
+            recommendation = None
+            if session_start_hour is None:
+                self._update(stage='search', progress=2, message='Searching all 24 UTC session start times')
+                recommendation = recommend_session_start(
+                    path, ib_minutes, row_size=row_size,
+                    progress_callback=lambda value, message: self._update(stage='search', progress=round(value), message=message))
+                session_start_hour = recommendation['best_session_start_utc_hour']
+            self._update(stage='learning', progress=58, message=f'Validating selected AMT session at {session_start_hour:02d}:00 UTC')
+            result = learn(path, session_start_hour, ib_minutes, symbol=symbol, row_size=row_size,
+                           progress_callback=lambda value, message: self._update(stage='learning', progress=round(58 + value * .42), message=message))
+            if recommendation:
+                result['session_recommendation'] = recommendation
+            report = self.history_dir / ('amt_learning_report_' + quote(symbol.upper(), safe='') + '.json')
             report.write_text(json.dumps(result, indent=2), encoding='utf-8')
             result['report_file'] = str(report)
             self._update(running=False, stage='complete', progress=100, message='AMT learning completed · results are below', error='', result=result)
