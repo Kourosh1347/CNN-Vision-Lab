@@ -1,6 +1,6 @@
 # CNN Vision Lab: An Illustrated Research Guide
 
-**An updated English adaptation of the Persian illustrated ADR article**  
+**An updated English adaptation of the Persian illustrated ADR article**
 Version reviewed against the local project on December 31, 2026
 
 Original article text: CC BY 4.0, attributed to Kourosh Davallou and CNN Vision Lab contributors. Third-party material is excluded; see ARTICLE_LICENSE.md and THIRD_PARTY_NOTICES.md.
