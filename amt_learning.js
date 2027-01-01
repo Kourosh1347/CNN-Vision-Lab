@@ -1,6 +1,6 @@
 (() => {
   let panel, timer, page = 0, profile = null, appliedReport = null;
-  let panelSymbol = '';
+  let panelSymbol = '', panelTimeframe = '';
   const style = document.createElement('style');
   style.textContent = `
     #amt-learning-panel{position:fixed;z-index:270;inset:8% 5%;display:flex;flex-direction:column;background:#080e18;color:#dce6f2;border:1px solid #263951;border-radius:8px;box-shadow:0 14px 50px #000c;font:12px Consolas,monospace}#amt-learning-panel[hidden]{display:none}
@@ -36,7 +36,7 @@
     if (page === 1) body.innerHTML = `<div class="ar-banner"><span class="ar-label">OPEN / GAP / EXTREMES</span><strong>SESSION ANATOMY</strong><span class="ar-muted">Available information from the saved TPO profile</span></div><div class="ar-grid"><div class="ar-card"><div class="ar-label">TPO PROFILE</div><div class="ar-profile">${profileMarkup()}</div></div><div class="ar-card"><div class="ar-label">PROFILE DETAILS</div><div class="ar-line">Shape: ${shape}<br>Skew: ${profile ? profile.profile_skew.toFixed(2) : '—'}<br>Row size: ${profile?.price_row_size ?? '—'}<br>Value area: 70% of TPOs</div></div><div class="ar-boxes">${info}<div class="ar-box"><span class="ar-label">GAP / EXCESS / LEDGE</span><br>Not calculated yet.</div></div></div>`;
     if (page === 2) body.innerHTML = `<div class="ar-banner"><span class="ar-label">PROFILE SETTINGS</span><strong>AMT RADAR</strong><span class="ar-muted">Configure the session and display its saved levels on the chart.</span></div><div class="ar-card"><div class="ar-controls"><label>Session start UTC <input data-session type="number" min="0" max="23" value="${panel.dataset.session || 1}"></label><label>Initial balance <select data-ib>${[30,60,90,120].map(value => `<option value="${value}" ${Number(panel.dataset.ib || 60) === value ? 'selected' : ''}>${value} min</option>`).join('')}</select></label><button class="ar-action" data-reload>Update profile</button></div><p class="ar-muted">The profile comes from saved XAUUSD M15 history; it is not live market depth.</p></div><div class="ar-card"><div class="ar-label">LEARN A SESSION RECOMMENDATION</div><p class="ar-muted">Compare all 24 UTC session starts on historical XAUUSD M15 data. The result is a research candidate, not a guaranteed profitable time, and it does not replace the CNN model.</p><button class="ar-action" data-start>Find best session time</button><div class="ar-progress"><div data-bar></div></div><p class="ar-status" data-status>Ready.</p><div class="ar-result" data-result></div></div>`;
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('XAUUSD', panelSymbol);
+    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('historical XAUUSD M15 data', `historical ${panelSymbol} ${panelTimeframe} data with M15 profile features`).replaceAll('XAUUSD', panelSymbol);
     panel.querySelector('[data-page]').textContent = `PG ${page + 1}/3 · ${['RADAR & PROFILE','SESSION ANATOMY','SETTINGS & LEARNING'][page]}`;
     if (page === 2) {
       body.querySelector('[data-reload]').onclick = loadProfile;
@@ -51,7 +51,7 @@
     const ib = ibInput ? Number(ibInput.value) : Number(panel.dataset.ib || 60);
     if (!Number.isInteger(session) || session < 0 || session > 23) { alert('Session start must be between 0 and 23 UTC.'); return; }
     panel.dataset.session = session; panel.dataset.ib = ib;
-    try { profile = await api(`/api/amt-learning/levels?symbol=${encodeURIComponent(panelSymbol)}&session=${session}&ib=${ib}&_=${Date.now()}`); draw(); }
+    try { profile = await api(`/api/amt-learning/levels?symbol=${encodeURIComponent(panelSymbol)}&timeframe=${encodeURIComponent(panelTimeframe)}&session=${session}&ib=${ib}&_=${Date.now()}`); draw(); }
     catch (error) { panel.querySelector('.ar-body').innerHTML = `<div class="ar-card ar-status" data-error></div>`; panel.querySelector('[data-error]').textContent = `Profile unavailable: ${error.message}`; }
   }
   async function refresh() {
@@ -63,12 +63,12 @@
       status.textContent = `${state.message || state.stage || 'Ready'}${state.error ? `\n${state.error}` : ''}`;
       panel.querySelector('[data-bar]').style.width = `${Math.max(0, Math.min(100, Number(state.progress) || 0))}%`;
       panel.querySelector('[data-start]').disabled = !!state.running;
-      if (state.result && state.result.symbol?.toUpperCase() === panelSymbol.toUpperCase()) {
+      if (state.result && state.result.symbol?.toUpperCase() === panelSymbol.toUpperCase() && (state.result.timeframe || 'M15') === panelTimeframe) {
         const result = state.result;
         const recommendation = result.session_recommendation;
         const recommended = recommendation ? `\nHistorical candidate: ${String(recommendation.best_session_start_utc_hour).padStart(2, '0')}:00 UTC · validation Macro-F1 ${(100 * recommendation.best_validation_macro_f1).toFixed(2)}%\nLift over paired OHLC: ${(100 * recommendation.best_lift_over_ohlc).toFixed(2)} points. ${recommendation.best_lift_over_ohlc > 0 ? 'AMT improved this validation slice.' : 'AMT did not beat OHLC on this validation slice.'}\nAMT on chart will use this candidate session.` : '';
         panel.querySelector('[data-result]').textContent = `OHLC macro-F1: ${(100 * result.ohlc_only_mean_macro_f1).toFixed(2)}%\nOHLC + AMT macro-F1: ${(100 * result.ohlc_plus_amt_mean_macro_f1).toFixed(2)}%${recommended}\nReport: ${result.report_file}`;
-        if (recommendation && appliedReport !== result.report_file) {
+        if (recommendation && appliedReport !== result.report_file && selSym === panelSymbol && selTf?.toUpperCase() === panelTimeframe) {
           appliedReport = result.report_file;
           window.amtChart?.refresh('auto', recommendation.ib_minutes || 60);
         }
@@ -84,9 +84,9 @@
     if (!Number.isInteger(session) || session < 0 || session > 23) { panel.querySelector('[data-status]').textContent = 'Session start must be between 0 and 23 UTC.'; return; }
     button.disabled = true;
     try {
-      await api('/api/amt-learning', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({symbol:panelSymbol,session_start_utc_hour:'auto',ib_minutes:ib})});
+      await api('/api/amt-learning', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({symbol:panelSymbol,timeframe:panelTimeframe,session_start_utc_hour:'auto',ib_minutes:ib})});
       await refresh();
-    } catch (error) { panel.querySelector('[data-status]').textContent = error.message; button.disabled = false; }
+    } catch (error) { panel.querySelector('[data-status]').textContent = /AMT learning currently uses XAUUSD/i.test(error.message) ? `The running server is an older XAUUSD-only version. Restart CNN Vision Lab to load support for ${panelSymbol}, then try again.` : error.message; button.disabled = false; }
   }
   function make() {
     if (panel) return;
@@ -107,9 +107,9 @@
     panel.querySelector('[data-next]').onclick = () => { page = (page + 1) % 3; draw(); };
   }
   async function open() {
-    if (typeof selSym === 'undefined' || !selSym || selTf?.toUpperCase() !== 'M15') { alert('Select a symbol on an M15 chart first.'); return; }
-    make(); panelSymbol = selSym; profile = null; appliedReport = null;
-    panel.querySelector('.ar-badge').textContent = `DAILY · ${panelSymbol} M15`;
+    if (typeof selSym === 'undefined' || !selSym || !selTf) { alert('Select a symbol and chart timeframe first.'); return; }
+    make(); panelSymbol = selSym; panelTimeframe = selTf.toUpperCase(); profile = null; appliedReport = null;
+    panel.querySelector('.ar-badge').textContent = `DAILY · ${panelSymbol} ${panelTimeframe}`;
     panel.hidden = false; page = 0; draw(); await loadProfile();
   }
   window.amtLearning = {open, close};

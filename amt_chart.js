@@ -4,6 +4,7 @@
   let currentSession = 1;
   let currentIb = 60;
   let refreshSequence = 0;
+  let currentChartTimeframe = null;
   const button = () => document.getElementById('btnAmtChart') || document.getElementById('btnAmtView');
   let profileCanvas = null;
   let subscribedChart = null;
@@ -34,7 +35,9 @@
     }
     if (data.symbol !== selSym || !data.profile_rows?.length) return;
     const timeScale = chart.timeScale();
-    const sessionX = timeScale.timeToCoordinate(data.session_start_utc) ?? timeScale.timeToCoordinate(data.last_closed_bar_utc);
+    const bars = window.ndsChartView?.getDisplayContext()?.bars || [];
+    const sessionBar = bars.find(bar => (bar.sourceTime ?? bar.time) >= data.session_start_utc);
+    const sessionX = timeScale.timeToCoordinate(data.session_start_utc) ?? (sessionBar ? timeScale.timeToCoordinate(sessionBar.time) : null);
     if (!Number.isFinite(sessionX)) return;
     const rows = data.profile_rows || [];
     if (!rows.length) return;
@@ -91,16 +94,17 @@
   }
 
   async function refresh(session = currentSession, ib = currentIb) {
-    if (!visible || !selSym || selTf !== 'M15') return;
+    if (!visible || !selSym || !selTf) return;
     currentSession = session;
     currentIb = ib;
     const request = ++refreshSequence;
-    const requestedSymbol = selSym;
+    const requestedSymbol = selSym, requestedTimeframe = selTf;
     try {
-      const response = await fetch(`/api/amt-learning/levels?symbol=${encodeURIComponent(selSym)}&session=${session}&ib=${ib}&_=${Date.now()}`);
+      const response = await fetch(`/api/amt-learning/levels?symbol=${encodeURIComponent(selSym)}&timeframe=${encodeURIComponent(selTf)}&session=${session}&ib=${ib}&_=${Date.now()}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AMT levels are not available');
-      if (request !== refreshSequence || !visible || selSym !== requestedSymbol || selTf !== 'M15') return;
+      if (request !== refreshSequence || !visible || selSym !== requestedSymbol || selTf !== requestedTimeframe) return;
+      currentChartTimeframe = requestedTimeframe;
       renderLevels(data);
     } catch (error) {
       if (request === refreshSequence) {
@@ -124,8 +128,8 @@
   }
 
   async function show(session = 1, ib = 60) {
-    if (!selSym || selTf !== 'M15') {
-      alert('Select a symbol and M15 to display the AMT levels.');
+    if (!selSym || !selTf) {
+      alert('Select a symbol and timeframe to display the AMT levels.');
       return false;
     }
     visible = true;
@@ -141,14 +145,14 @@
 
   function update(symbol, timeframe, lastBarTime = null) {
     if (!visible) return;
-    if (timeframe !== 'M15') {
+    if (!timeframe) {
       refreshSequence++;
       visible = false;
       if (profileCanvas) profileCanvas.getContext('2d').clearRect(0, 0, profileCanvas.width, profileCanvas.height);
       button()?.setAttribute('aria-pressed', 'false');
       if (button()) button().textContent = 'AMT on chart';
     } else {
-      if (currentLevels?.symbol === symbol) {
+      if (currentLevels?.symbol === symbol && currentChartTimeframe === timeframe) {
         drawTpo(currentLevels);
         if (Number.isFinite(lastBarTime) && lastBarTime > currentLevels.last_closed_bar_utc) refresh(currentSession, currentIb);
         return;

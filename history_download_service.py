@@ -5,12 +5,12 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 TF_CONFIG = {
-    'M1': ('TIMEFRAME_M1', 1, 7), 'M5': ('TIMEFRAME_M5', 3, 30),
-    'M10': ('TIMEFRAME_M10', 5, 60), 'M15': ('TIMEFRAME_M15', 5, 90), 'M30': ('TIMEFRAME_M30', 6, 180),
+    'M1': ('TIMEFRAME_M1', 1, 7), 'M3': ('TIMEFRAME_M3', 3, 30), 'M5': ('TIMEFRAME_M5', 3, 30),
+    'M10': ('TIMEFRAME_M10', 5, 60), 'M12': ('TIMEFRAME_M12', 5, 60), 'M15': ('TIMEFRAME_M15', 5, 90), 'M30': ('TIMEFRAME_M30', 6, 180),
     'H1': ('TIMEFRAME_H1', 8, 365), 'H4': ('TIMEFRAME_H4', 10, 730),
     'D1': ('TIMEFRAME_D1', 15, 3650),
 }
-TF_SECONDS = {'M1': 60, 'M5': 300, 'M10': 600, 'M15': 900, 'M30': 1800,
+TF_SECONDS = {'M1': 60, 'M3': 180, 'M5': 300, 'M10': 600, 'M12': 720, 'M15': 900, 'M30': 1800,
               'H1': 3600, 'H4': 14400, 'D1': 86400}
 MANIFEST_COLUMNS = ['symbol', 'broker_symbol', 'timeframe', 'status', 'rows', 'first', 'last']
 SPEC_COLUMNS = ['symbol', 'broker_symbol', 'point', 'digits', 'tick_size', 'tick_value', 'contract_size', 'volume_min', 'volume_step', 'volume_max']

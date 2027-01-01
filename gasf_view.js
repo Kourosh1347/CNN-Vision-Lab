@@ -25,6 +25,7 @@
   panelHeader.style.background='#302046';
   panelHeader.style.color='#bb99ff';
   panelHeader.style.borderBottom='2px solid #bb99ff';
+  panelHeader.style.position='sticky';panelHeader.style.top='0';panelHeader.style.zIndex='1';
   document.body.append(panel);
   const horizonLabel=document.createElement('label');
   horizonLabel.textContent='Future horizon: ';
@@ -177,11 +178,11 @@
   const trainingNetworkButton=document.createElement('button');trainingNetworkButton.type='button';trainingNetworkButton.className='settings-btn';trainingNetworkButton.textContent='Open Training Network';autoCubicInfo.after(trainingNetworkButton);
   const trainingNetwork=document.createElement('div');trainingNetwork.hidden=true;trainingNetwork.setAttribute('role','dialog');trainingNetwork.setAttribute('aria-label','Training input network');trainingNetwork.style.cssText='position:fixed;z-index:60;width:760px;max-width:calc(100vw - 20px);max-height:80vh;box-sizing:border-box;background:#101a2b;color:#e3eeff;border:1px solid #bb99ff;border-radius:8px;box-shadow:0 6px 20px #0008;overflow:auto;padding:12px;font:14px sans-serif';
   const trainingClose=document.createElement('button');trainingClose.type='button';trainingClose.className='settings-btn';trainingClose.textContent='Close';trainingClose.style.cssText='float:right';trainingNetwork.append(trainingClose,diagram);document.body.append(trainingNetwork);
-  const trainingDrag=document.createElement('div');trainingDrag.textContent='⋮⋮ Move training window';trainingDrag.style.cssText='padding:6px;color:#b8a3ff;background:#1a2940;border-radius:5px';trainingNetwork.prepend(trainingDrag);window.makeChartPanelDraggable?.(trainingNetwork,trainingDrag);
+  const trainingDrag=document.createElement('div');trainingDrag.textContent='⋮⋮ Drag to move training window';trainingDrag.style.cssText='position:sticky;top:0;z-index:2;padding:8px;color:#b8a3ff;background:#1a2940;border:1px solid #6d5a92;border-radius:5px;user-select:none';trainingNetwork.prepend(trainingDrag);window.makeChartPanelDraggable?.(trainingNetwork,trainingDrag);
   function placeNetwork(network){
     if(network.hidden)return;
     const gap=8,preferred=network===trainingNetwork?760:1100;
-    if(network.dataset.moved==='true'){const rect=network.getBoundingClientRect();network.style.left=clamp(rect.left,gap,Math.max(gap,innerWidth-rect.width-gap))+'px';network.style.top=clamp(rect.top,gap,Math.max(gap,innerHeight-rect.height-gap))+'px';return;}
+    if(network.dataset.moved==='true'){const rect=network.getBoundingClientRect();network.style.left=clamp(rect.left,48-rect.width,innerWidth-48)+'px';network.style.top=clamp(rect.top,0,Math.max(0,innerHeight-40))+'px';return;}
     if(panel.style.display==='none'){
       network.style.width=Math.min(preferred,innerWidth-2*gap)+'px';
       const rect=network.getBoundingClientRect();network.style.left=Math.max(gap,(innerWidth-rect.width)/2)+'px';network.style.top=Math.max(gap,Math.min(55,innerHeight-rect.height-gap))+'px';return;
@@ -347,16 +348,15 @@
   const networkButton=document.createElement('button');networkButton.type='button';networkButton.className='settings-btn';networkButton.textContent='Open Live Network';networkButton.style.cssText='display:block;margin:6px 0';modelControls.querySelector('[data-model-help]').before(networkButton);
   liveNetwork=document.createElement('div');liveNetwork.hidden=true;liveNetwork.setAttribute('role','dialog');liveNetwork.setAttribute('aria-label','Live neural network');liveNetwork.style.cssText='position:fixed;z-index:60;width:1100px;max-width:calc(100vw - 20px);max-height:85vh;box-sizing:border-box;background:#101a2b;color:#e3eeff;border:1px solid #bb99ff;border-radius:8px;box-shadow:0 6px 20px #0008;overflow:auto;padding:12px;font:14px sans-serif';
   liveNetwork.innerHTML='<button type="button" data-close class="settings-btn" style="float:right">Close</button><strong style="color:#d5bcff">Active neural network</strong> <button type="button" data-live-toggle class="settings-btn" aria-pressed="false">Live CNN: Off</button><div data-state style="margin-top:6px"></div><div data-live-feedback role="status" style="margin-top:4px;color:#ffd184;font-size:12px"></div><div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:8px"><details open data-network-details style="flex:3 1 500px;min-width:0"><summary style="cursor:pointer;color:#d5bcff">Network connections and convolution weight RMS</summary><svg data-graph role="img" aria-label="Active model input and output network" style="width:100%;max-height:calc(85vh - 200px);display:block;margin:4px auto"></svg><div style="color:#b8c9de;font-size:12px">W: convolution weight RMS; green: latest normalized value. Scores are uncalibrated.</div></details><section data-evaluation-graphic aria-label="Historical model test metrics" style="flex:2 1 300px;min-width:0;box-sizing:border-box;background:#17243a;border:1px solid #354967;border-radius:8px;padding:10px"></section></div><details data-weight-example hidden><summary style="cursor:pointer;color:#f2ce67">Show example: one Dense neuron</summary><div data-weight-example-content></div></details><details><summary style="cursor:pointer;color:#d5bcff">Weight details and explanation</summary><div data-details style="white-space:pre-line;font-family:monospace"></div></details>';
+  const amtDetails=document.createElement('details');amtDetails.hidden=true;amtDetails.style.cssText='margin:8px 0;padding:8px;border:1px solid #56718d;border-radius:6px;background:#17243a';
+  const amtSummary=document.createElement('summary');amtSummary.style.cssText='cursor:pointer;color:#8bdcff;font-weight:bold';
+  const amtList=document.createElement('div');amtList.style.cssText='max-height:240px;overflow:auto;margin-top:6px;font:12px monospace;color:#dceaff;line-height:1.7';amtDetails.append(amtSummary,amtList);liveNetwork.querySelector('[data-graph]').after(amtDetails);
   function setNetworkVisible(visible){liveNetwork.hidden=!visible;document.getElementById('btnCnnLive')?.setAttribute('aria-pressed',String(visible));}
   document.body.append(liveNetwork);liveNetwork.querySelector('[data-close]').onclick=()=>{setNetworkVisible(false);if(panel.style.display==='none'&&!cnnLive&&!cnnWindowVisible)active=false;document.getElementById('btnCnnLive')?.focus();};networkButton.onclick=()=>{trainingNetwork.hidden=true;renderLiveNetwork();setNetworkVisible(true);placeNetwork(liveNetwork);};
   liveNetwork.querySelector('[data-live-toggle]').onclick=()=>cnnLiveButton.click();
   const windowButton=document.createElement('button');windowButton.type='button';windowButton.className='settings-btn';windowButton.textContent='Chart window: Off';windowButton.setAttribute('aria-pressed','false');liveNetwork.querySelector('[data-live-toggle]').after(windowButton);
   windowButton.onclick=()=>setCnnWindow(!cnnWindowVisible);
-  const networkTitle=liveNetwork.querySelector('strong');networkTitle.style.cursor='move';networkTitle.style.touchAction='none';networkTitle.title='Drag to move this window';
-  let networkDrag=null;
-  networkTitle.addEventListener('pointerdown',event=>{const rect=liveNetwork.getBoundingClientRect();networkDrag={x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};networkTitle.setPointerCapture(event.pointerId);event.preventDefault();});
-  networkTitle.addEventListener('pointermove',event=>{if(!networkDrag)return;const rect=liveNetwork.getBoundingClientRect();liveNetwork.style.left=clamp(networkDrag.left+event.clientX-networkDrag.x,0,Math.max(0,innerWidth-rect.width))+'px';liveNetwork.style.top=clamp(networkDrag.top+event.clientY-networkDrag.y,0,Math.max(0,innerHeight-rect.height))+'px';liveNetwork.dataset.moved='true';});
-  const finishNetworkDrag=event=>{networkDrag=null;if(networkTitle.hasPointerCapture(event.pointerId))networkTitle.releasePointerCapture(event.pointerId);};networkTitle.addEventListener('pointerup',finishNetworkDrag);networkTitle.addEventListener('pointercancel',finishNetworkDrag);
+  const networkDragHandle=document.createElement('div');networkDragHandle.textContent='⋮⋮ Drag to move live network';networkDragHandle.style.cssText='position:sticky;top:0;z-index:2;margin:-4px 0 8px;padding:8px;color:#cbb7ff;background:#24334a;border:1px solid #6d5a92;border-radius:5px;user-select:none';liveNetwork.prepend(networkDragHandle);window.makeChartPanelDraggable?.(liveNetwork,networkDragHandle);
   function renderEvaluationGraphic(){
     if(!liveNetwork)return;
     const box=liveNetwork.querySelector('[data-evaluation-graphic]');box.replaceChildren();
@@ -396,6 +396,7 @@
           targetBox.append(target(name+' '+label,unavailable?null:value,colors[name],43));
           add('div',label+' '+(unavailable?'—':pct(value)),'white-space:nowrap',targetBox);
         }
+        if(noPrediction&&item.support>0)add('div','The model did not predict this class in this test; actual examples were present. This is not a live prediction.','font-size:10px;color:#ffb0a9;margin-top:4px',row);
       }
     }else if(result.recall){
       add('div','Only recall was saved with this model. Import the matching report for precision and F1.','font-size:11px;color:#ffd184');
@@ -412,11 +413,17 @@
     const snapshot=networkSnapshot?.revision===modelRevision?networkSnapshot:null;
     const state=liveNetwork.querySelector('[data-state]');
     state.textContent=(selected?(importedModel?'Imported model · '+importedModel.symbol:'No imported model for this symbol'):'Original CNN · XAUUSD')+' · '+(cnnLive?'Live: on (updates after a closed candle)':'Live: off')+(snapshot?' · Last input: '+new Date(snapshot.time*1000).toISOString():' · Run Test CNN or Live CNN to show the latest values.');
-    const graph=liveNetwork.querySelector('[data-graph]'),height=Math.max(230,channels.length*30+42),middle=height/2;
-    graph.setAttribute('viewBox','0 0 720 '+height);graph.replaceChildren();
-    const add=(tag,attributes,text)=>{const element=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [name,value] of Object.entries(attributes))element.setAttribute(name,String(value));if(text!==undefined)element.textContent=text;graph.append(element);};
+    const amtChannels=channels.filter(key=>key.startsWith('amt_')),visualChannels=[];
+    for(const key of channels){if(key.startsWith('amt_')){if(!visualChannels.includes(null))visualChannels.push(null);}else visualChannels.push(key);}
+    const graph=liveNetwork.querySelector('[data-graph]'),height=Math.max(230,visualChannels.length*30+42),middle=height/2;
+    graph.setAttribute('viewBox','0 0 720 '+height);graph.setAttribute('role','group');graph.replaceChildren();
+    const add=(tag,attributes,text)=>{const element=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [name,value] of Object.entries(attributes))element.setAttribute(name,String(value));if(text!==undefined)element.textContent=text;graph.append(element);return element;};
     const channelWeights=selected?importedWeights:snapshot?.weightSummary;
-    channels.forEach((key,index)=>{const y=26+index*30,weight=channelWeights?.find(item=>item.channel===key)?.conv_rms,value=snapshot?.normalized?.[key];add('line',{x1:229,y1:y,x2:335,y2:selected?middle-34:middle,stroke:'#6f8cac'});if(selected)add('line',{x1:229,y1:y,x2:335,y2:middle+34,stroke:'#a1cf9b','stroke-dasharray':'4 3'});add('text',{x:4,y:y+5,fill:'#f2f5ff','font-size':14},trainingFeatureName(key));add('text',{x:208,y:y+5,fill:'#f2ce67','font-size':12,'text-anchor':'end'},Number.isFinite(weight)?'W '+weight.toPrecision(3):'W —');add('circle',{cx:221,cy:y,r:8,fill:'#bb99ff'});add('text',{x:237,y:y-5,fill:'#88e6bd','font-size':12},Number.isFinite(value)?value.toFixed(3):'—');});
+    const amtWeights=amtChannels.map(key=>channelWeights?.find(item=>item.channel===key)?.conv_rms),amtRms=amtWeights.length&&amtWeights.every(Number.isFinite)?Math.sqrt(amtWeights.reduce((sum,weight)=>sum+weight*weight,0)/amtWeights.length):null,amtWeightLabel=Number.isFinite(amtRms)?amtRms.toPrecision(3):'—';
+    amtDetails.hidden=!amtChannels.length;amtSummary.textContent='AMT inputs · '+amtChannels.length+' channels · group RMS '+amtWeightLabel;amtList.replaceChildren();
+    if(amtChannels.length){const note=document.createElement('div');note.style.color='#a6b9d6';note.textContent='Group RMS is the root mean square of the channel convolution RMS values. It is not a probability or feature importance.';amtList.append(note);}
+    for(const key of amtChannels){const weight=channelWeights?.find(item=>item.channel===key)?.conv_rms,value=snapshot?.normalized?.[key],row=document.createElement('div');row.textContent=trainingFeatureName(key)+' · W '+(Number.isFinite(weight)?weight.toPrecision(3):'—')+' · value '+(Number.isFinite(value)?value.toFixed(3):'—');amtList.append(row);}
+    visualChannels.forEach((key,index)=>{const y=26+index*30;add('line',{x1:229,y1:y,x2:335,y2:selected?middle-34:middle,stroke:'#6f8cac'});if(selected)add('line',{x1:229,y1:y,x2:335,y2:middle+34,stroke:'#a1cf9b','stroke-dasharray':'4 3'});if(key===null){const group=add('g',{role:'button',tabindex:0,'aria-label':'Show AMT input details',style:'cursor:pointer'});const box=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [name,value] of Object.entries({x:4,y:y-13,width:205,height:25,rx:5,fill:'#173e57',stroke:'#67c8f4'}))box.setAttribute(name,String(value));const label=document.createElementNS('http://www.w3.org/2000/svg','text');for(const [name,value] of Object.entries({x:12,y:y+5,fill:'#a7e5ff','font-size':12}))label.setAttribute(name,String(value));label.textContent='AMT ('+amtChannels.length+') · RMS '+amtWeightLabel+' ▾';group.append(box,label);const toggle=()=>{amtDetails.open=!amtDetails.open;if(amtDetails.open)amtDetails.scrollIntoView({block:'nearest'});};group.addEventListener('click',toggle);group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggle();}});add('circle',{cx:221,cy:y,r:8,fill:'#69c6f1'});return;}const weight=channelWeights?.find(item=>item.channel===key)?.conv_rms,value=snapshot?.normalized?.[key];add('text',{x:4,y:y+5,fill:'#f2f5ff','font-size':14},trainingFeatureName(key));add('text',{x:208,y:y+5,fill:'#f2ce67','font-size':12,'text-anchor':'end'},Number.isFinite(weight)?'W '+weight.toPrecision(3):'W —');add('circle',{cx:221,cy:y,r:8,fill:'#bb99ff'});add('text',{x:237,y:y-5,fill:'#88e6bd','font-size':12},Number.isFinite(value)?value.toFixed(3):'—');});
     if(selected){
       add('rect',{x:335,y:middle-55,width:140,height:42,rx:8,fill:'#256780'});add('text',{x:345,y:middle-29,fill:'white','font-size':15},'GASF → CNN');
       add('rect',{x:335,y:middle+13,width:140,height:42,rx:8,fill:'#416a45'});add('text',{x:345,y:middle+39,fill:'white','font-size':12},'32 normalized values');
@@ -662,8 +669,7 @@
     if(key===cnnLiveKey)return;
     cnnLiveKey=key;count.value='32';lastWindowLength=32;start=bars.length-33;draw();runCnnTest();
   }
-  let liveLearningTipShown=false;
-  cnnLiveButton.onclick=()=>{if(!cnnLive&&!liveLearningTipShown){liveLearningTipShown=true;alert('Live learning note: The Original CNN is available for supported XAUUSD M15 charts. New AMT, Cubic, or other selected inputs are not learned just by selecting them; train the matching model in Colab and import its .npz file before Live can use them.');}if(!cnnLive&&modelChoice.value==='selected'&&!importedModel){modelStatus.textContent='Import selected_features_live.npz from Colab first.';liveNetwork.querySelector('[data-live-feedback]').textContent=modelStatus.textContent;return;}liveNetwork.querySelector('[data-live-feedback]').textContent='';setCnnLive(!cnnLive);if(cnnLive){modelHelp.open=true;trainingNetwork.hidden=true;setNetworkVisible(true);renderLiveNetwork();placeNetwork(liveNetwork);}};
+  cnnLiveButton.onclick=()=>{if(!cnnLive&&modelChoice.value==='selected'&&!importedModel){modelStatus.textContent='Import selected_features_live.npz from Colab first.';liveNetwork.querySelector('[data-live-feedback]').textContent=modelStatus.textContent;return;}liveNetwork.querySelector('[data-live-feedback]').textContent='';setCnnLive(!cnnLive);if(cnnLive){modelHelp.open=true;trainingNetwork.hidden=true;setNetworkVisible(true);renderLiveNetwork();placeNetwork(liveNetwork);}};
   setInterval(refreshLiveCnn,5000);
   cnnTestButton.onclick=()=>{setCnnLive(false);runCnnTest();};
   async function showLiveHistoricalOutcomes(requestSample,signature,direction,atr){

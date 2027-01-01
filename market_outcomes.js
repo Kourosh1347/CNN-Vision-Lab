@@ -4,6 +4,7 @@
   const text = (english, persian) => fa() ? persian : english;
   const percent = value => value == null ? '—' : `${(100 * value).toFixed(1)}%`;
   const date = value => new Date(value * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  const isStale = result => result.age_seconds > 2 * ({M1:60, M3:180, M5:300, M10:600, M12:720, M15:900, M30:1800, H1:3600, H4:14400}[result.timeframe] || 900);
 
   function clearChart() {
     if (lineSeries) chartLines.forEach(line => { try { lineSeries.removePriceLine(line); } catch (_) {} });
@@ -14,7 +15,7 @@
 
   function chartUpdate() {
     clearChart();
-    if (!liveResult || typeof selSym === 'undefined' || selSym?.toUpperCase() !== liveResult.symbol?.toUpperCase() || selTf?.toUpperCase() !== 'M15' || window.ndsChartView?.getDisplayContext()?.style !== 'candles' || !cSeries) return;
+    if (!liveResult || typeof selSym === 'undefined' || selSym?.toUpperCase() !== liveResult.symbol?.toUpperCase() || selTf?.toUpperCase() !== liveResult.timeframe || window.ndsChartView?.getDisplayContext()?.style !== 'candles' || !cSeries) return;
     lineSeries = cSeries;
     const host = document.getElementById('tvchart');
     if (!host) return;
@@ -23,7 +24,7 @@
       chartBadge.style.cssText = 'position:absolute;left:14px;bottom:36px;z-index:20;pointer-events:none;padding:10px 13px;border:1px solid #7e8ec4;border-radius:10px;background:#101a2eea;color:#e8efff;font:12px sans-serif;box-shadow:0 5px 24px #0009;line-height:1.6;max-width:min(360px,calc(100% - 20px))';
       host.append(chartBadge);
     }
-    const stale = liveResult.age_seconds > 1800;
+    const stale = isStale(liveResult);
     chartBadge.hidden = false;
     chartBadge.innerHTML = `<strong style="color:${stale ? '#ffc67b' : '#b8a3ff'}">${stale ? text('STALE BROKER DATA', 'دادهٔ قدیمی بروکر') : text('AMT LIVE · CLOSED CANDLE', 'AMT زنده · کندل بسته')}</strong><br><span style="color:#67e4bc">BUY ${percent(liveResult.events.buy_target.model_probability)} · ${liveResult.levels.buy_target}</span> &nbsp; <span style="color:#ff879a">SELL ${percent(liveResult.events.sell_target.model_probability)} · ${liveResult.levels.sell_target}</span><br><span style="color:#ffd075">POC ${percent(liveResult.events.poc_touch.model_probability)}</span> &nbsp; IB ↑ ${percent(liveResult.events.ib_high_touch.model_probability)} ↓ ${percent(liveResult.events.ib_low_touch.model_probability)}<br><span style="color:#a3b1cb">${date(liveResult.latest_time)} · ${text('estimates, not profit', 'تخمین، نه سود')}</span>`;
     const x = chart.timeScale().timeToCoordinate(liveResult.latest_time);
@@ -43,14 +44,14 @@
 
   async function refreshLive() {
     if (liveBusy || !liveTimer) return;
-    if (typeof selSym === 'undefined' || !savedResult || selSym?.toUpperCase() !== savedResult.symbol?.toUpperCase() || selTf?.toUpperCase() !== 'M15' || window.ndsChartView?.getDisplayContext()?.style !== 'candles') {
+    if (typeof selSym === 'undefined' || !savedResult || selSym?.toUpperCase() !== savedResult.symbol?.toUpperCase() || selTf?.toUpperCase() !== savedResult.timeframe || window.ndsChartView?.getDisplayContext()?.style !== 'candles') {
       clearChart();
-      if (panel) panel.querySelector('[data-live-status]').textContent = text('Select the trained symbol on an M15 standard-candle chart.', 'نماد آموزش‌دیده را در چارت کندل معمولی M15 انتخاب کنید.');
+      if (panel) panel.querySelector('[data-live-status]').textContent = text('Select the trained symbol and timeframe on a standard-candle chart.', 'نماد و تایم‌فریم آموزش‌دیده را در چارت کندل معمولی انتخاب کنید.');
       return;
     }
     liveBusy = true;
     try {
-      const response = await fetch('/api/market-outcomes/live?' + new URLSearchParams({symbol: selSym}), {cache: 'no-store'});
+      const response = await fetch('/api/market-outcomes/live?' + new URLSearchParams({symbol: selSym, timeframe: selTf}), {cache: 'no-store'});
       if (response.status === 404) throw new Error(text('Live analysis is unavailable. Restart the application to load the latest server.', 'تحلیل زنده در دسترس نیست. برنامه را برای بارگذاری سرور جدید دوباره اجرا کنید.'));
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Live analysis unavailable');
@@ -58,7 +59,7 @@
       liveResult = result;
       chartUpdate();
       if (panel) {
-        panel.querySelector('[data-live-status]').textContent = `${result.age_seconds > 1800 ? text('Broker data is stale', 'دادهٔ بروکر قدیمی است') : text('Latest closed broker candle', 'آخرین کندل بستهٔ بروکر')}: ${date(result.latest_time)} · ${text('Scores are not calibrated or profit.', 'امتیازها کالیبره‌شده یا سود نیستند.')}`;
+        panel.querySelector('[data-live-status]').textContent = `${isStale(result) ? text('Broker data is stale', 'دادهٔ بروکر قدیمی است') : text('Latest closed broker candle', 'آخرین کندل بستهٔ بروکر')}: ${date(result.latest_time)} · ${text('Scores are not calibrated or profit.', 'امتیازها کالیبره‌شده یا سود نیستند.')}`;
         render(result, true);
       }
     } catch (error) {
@@ -93,9 +94,9 @@
     }).join('')}</div></section>`;
     resultBox.prepend(graphic);
     const walker = document.createTreeWalker(resultBox, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('XAUUSD M15', result.symbol + ' M15');
+    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('XAUUSD M15', result.symbol + ' ' + result.timeframe);
     const first = resultBox.querySelector('p');
-    if (live && first) first.textContent = `${text('Latest closed broker candle', 'آخرین کندل بستهٔ بروکر')}: ${date(result.latest_time)} · ${result.latest_close} · ${result.symbol} M15`;
+    if (live && first) first.textContent = `${text('Latest closed broker candle', 'آخرین کندل بستهٔ بروکر')}: ${date(result.latest_time)} · ${result.latest_close} · ${result.symbol} ${result.timeframe}`;
   }
 
   async function update() {
@@ -106,7 +107,7 @@
       if (!response.ok) throw new Error(state.error || 'Status unavailable');
       panel.querySelector('[data-status]').textContent = `${state.message} · ${state.progress}%${state.error ? ` · ${state.error}` : ''}`;
       panel.querySelector('[data-run]').disabled = state.running;
-      if (state.result && typeof selSym !== 'undefined' && state.result.symbol?.toUpperCase() === selSym?.toUpperCase()) { savedResult = state.result; if (!liveResult) render(state.result); }
+      if (state.result && typeof selSym !== 'undefined' && state.result.symbol?.toUpperCase() === selSym?.toUpperCase() && state.result.timeframe === selTf?.toUpperCase()) { savedResult = state.result; if (!liveResult) render(state.result); }
       else if (state.result && !state.running) { savedResult = null; panel.querySelector('[data-result]').replaceChildren(); }
       if (state.running && !timer) timer = setInterval(update, 2000);
       if (!state.running && timer) { clearInterval(timer); timer = null; }
@@ -170,9 +171,9 @@
     }
     panel.querySelector('[data-commission-money]').addEventListener('input', convertCommission);
     panel.querySelector('[data-pip]').addEventListener('input', convertCommission);
-    const selectedSymbol = typeof selSym === 'undefined' ? '' : selSym;
+    const selectedSymbol = typeof selSym === 'undefined' ? '' : selSym, selectedTimeframe = typeof selTf === 'undefined' ? '' : selTf.toUpperCase();
     const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('XAUUSD M15', (selectedSymbol || '—') + ' M15');
+    while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replaceAll('XAUUSD M15', (selectedSymbol || '—') + ' ' + (selectedTimeframe || '—'));
     fetch('/api/market-outcomes/spec?' + new URLSearchParams({symbol: selectedSymbol}), {cache:'no-store'}).then(response => { if (!response.ok) throw new Error('unavailable'); return response.json(); }).then(data => {
       spec = data;
       const pipInput = panel.querySelector('[data-pip]');
@@ -185,8 +186,8 @@
       stopLive(); savedResult = null;
       const field = name => panel.querySelector(`[data-${name}]`).value;
       if (!field('pip')) { panel.querySelector('[data-status]').textContent = text('Enter the broker’s price per pip.', 'ارزش هر پیپ در بروکر را وارد کنید.'); return; }
-      if (!selectedSymbol || selectedSymbol !== selSym || selTf?.toUpperCase() !== 'M15') { panel.querySelector('[data-status]').textContent = text('Reopen this panel on the intended M15 chart.', 'پنل را در چارت M15 نماد مورد نظر دوباره باز کنید.'); return; }
-      const payload = {symbol:selectedSymbol,target_pips:Number(field('target')),pip_size:Number(field('pip')),spread_pips:Number(field('spread')),commission_pips:Number(field('commission')),slippage_pips:Number(field('slippage')),horizon:Number(field('horizon')),session:Number(field('session')),ib:Number(field('ib')),k:Number(field('k'))};
+      if (!selectedSymbol || selectedSymbol !== selSym || selectedTimeframe !== selTf?.toUpperCase()) { panel.querySelector('[data-status]').textContent = text('Reopen this panel on the intended symbol and timeframe.', 'پنل را در چارت نماد و تایم‌فریم مورد نظر دوباره باز کنید.'); return; }
+      const payload = {symbol:selectedSymbol,timeframe:selectedTimeframe,target_pips:Number(field('target')),pip_size:Number(field('pip')),spread_pips:Number(field('spread')),commission_pips:Number(field('commission')),slippage_pips:Number(field('slippage')),horizon:Number(field('horizon')),session:Number(field('session')),ib:Number(field('ib')),k:Number(field('k'))};
       panel.querySelector('[data-run]').disabled = true;
       panel.querySelector('[data-result]').replaceChildren();
       try {

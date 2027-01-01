@@ -10,7 +10,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import brier_score_loss
 
-from amt_learning import AMT_FEATURES, ROW_SIZE, _amt_features, _ohlc_features, _read_history
+from amt_learning import AMT_FEATURES, ROW_SIZE, TIMEFRAME_SECONDS, _aligned_amt_features, _ohlc_features, _read_history
 from market_kmeans import assign_regime_channels, fit_regime_encoder, market_feature_matrix
 
 
@@ -37,7 +37,7 @@ def validate_config(config):
     return result
 
 
-def outcome_labels(frame, amt, config):
+def outcome_labels(frame, amt, config, timeframe='M15'):
     horizon = config['horizon']
     count = len(frame)
     close = frame.close.to_numpy(float)
@@ -74,7 +74,7 @@ def outcome_labels(frame, amt, config):
         target = levels[:number, column, None]
         labels[:number, column + 2] = np.any((windows_low <= target) & (windows_high >= target), axis=1)
     invalid_levels = ~np.isfinite(levels[:number]).all(axis=1)
-    discontinuous = np.any(np.lib.stride_tricks.sliding_window_view(np.diff(times) != 900, horizon), axis=1)
+    discontinuous = np.any(np.lib.stride_tricks.sliding_window_view(np.diff(times) != TIMEFRAME_SECONDS[timeframe], horizon), axis=1)
     labels[np.flatnonzero(invalid_levels | discontinuous)] = np.nan
     return labels
 
@@ -85,18 +85,19 @@ def _positive_probability(model, features):
                             for values, classes in zip(probabilities, model.classes_)])
 
 
-def research(path, config, progress=None, save_model=None, symbol='XAUUSD'):
+def research(path, config, progress=None, save_model=None, symbol='XAUUSD', timeframe='M15', context_path=None):
     config = validate_config(config)
     update = progress or (lambda value, message: None)
-    update(3, f'Reading saved {symbol} M15 history')
+    update(3, f'Reading saved {symbol} {timeframe} history')
     frame = _read_history(Path(path))
+    context = frame if timeframe == 'M15' else _read_history(Path(context_path), minimum_rows=1)
     update(8, 'Building causal AMT profile features')
-    amt = _amt_features(frame, config['session'], config['ib'],
-                        progress_callback=lambda value, message: update(8 + value * .35, message), row_size=config['row_size'])
+    amt = _aligned_amt_features(frame, context, timeframe, config['session'], config['ib'], config['row_size'],
+                                progress_callback=lambda value, message: update(8 + value * .35, message))
     base = _ohlc_features(frame)
     volume = frame['tick_volume'].to_numpy(float) if 'tick_volume' in frame else frame['volume'].to_numpy(float) if 'volume' in frame else np.zeros(len(frame))
     regime = market_feature_matrix(frame.open, frame.high, frame.low, frame.close, volume)
-    labels = outcome_labels(frame, amt, config)
+    labels = outcome_labels(frame, amt, config, timeframe)
     split = int(len(frame) * .8)
     encoder = fit_regime_encoder(regime, clusters=config['k'], fit_end=split - config['horizon'])
     groups = assign_regime_channels(regime, encoder)
@@ -128,7 +129,7 @@ def research(path, config, progress=None, save_model=None, symbol='XAUUSD'):
             'test_brier': float(brier_score_loss(labels[test, index], predicted[:, index])),
             'regime_test_rate': float(labels[matching_test, index].mean()) if len(matching_test) else None,
         }
-    return {'symbol': symbol, 'timeframe': 'M15', 'config': config,
+    return {'symbol': symbol, 'timeframe': timeframe, 'profile_source_timeframe': 'M15', 'config': config,
             'history_rows': len(frame), 'train_samples': len(train), 'test_samples': len(test),
             'matching_test_samples': len(matching_test), 'cluster': current_group + 1,
             'latest_time': int(frame.time.iat[latest]), 'latest_close': float(frame.close.iat[latest]),
@@ -147,39 +148,44 @@ class OutcomeService:
         with self.lock:
             return dict(self.state)
 
-    def start(self, config, symbol='XAUUSD'):
+    def start(self, config, symbol='XAUUSD', timeframe='M15'):
         config = validate_config(config)
         if not isinstance(symbol, str) or not symbol.strip() or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
             raise ValueError('Invalid symbol.')
         symbol = symbol.strip()
+        if timeframe not in TIMEFRAME_SECONDS:
+            raise ValueError('Unsupported outcome timeframe.')
         from history_download_service import safe_symbol_filename
-        path = self.history_dir / (safe_symbol_filename(symbol) + '_M15.csv')
+        path = self.history_dir / (safe_symbol_filename(symbol) + '_' + timeframe + '.csv')
+        context_path = self.history_dir / (safe_symbol_filename(symbol) + '_M15.csv')
         if not path.is_file():
-            raise ValueError(f'Download {symbol} M15 history first.')
+            raise ValueError(f'Download {symbol} {timeframe} history first.')
+        if not context_path.is_file():
+            raise ValueError(f'Download {symbol} M15 profile history first.')
         with self.lock:
             if self.state['running']:
                 raise ValueError('Outcome research is already running.')
             self.model_data = None
-            self.state = {'running': True, 'message': 'Starting', 'symbol': symbol, 'progress': 0, 'result': None, 'error': ''}
-        threading.Thread(target=self._run, args=(path, config, symbol), daemon=True, name='outcome-research').start()
+            self.state = {'running': True, 'message': 'Starting', 'symbol': symbol, 'timeframe': timeframe, 'progress': 0, 'result': None, 'error': ''}
+        threading.Thread(target=self._run, args=(path, config, symbol, timeframe, context_path), daemon=True, name='outcome-research').start()
         return self.status()
 
     def _update(self, **values):
         with self.lock:
             self.state.update(values)
 
-    def _run(self, path, config, symbol):
+    def _run(self, path, config, symbol, timeframe, context_path):
         try:
             artifacts = []
             result = research(path, config, lambda value, message: self._update(progress=round(value), message=message),
-                              lambda *values: artifacts.append(values), symbol=symbol)
+                              lambda *values: artifacts.append(values), symbol=symbol, timeframe=timeframe, context_path=context_path)
             with self.lock:
                 self.model_data = artifacts[0]
                 self.state.update(running=False, progress=100, message='Research complete', result=result)
         except Exception as error:
             self._update(running=False, message='Research failed', error=str(error))
 
-    def live(self, rates):
+    def live(self, rates, profile_rates=None):
         with self.lock:
             if self.state['running'] or self.model_data is None or self.state['result'] is None:
                 raise ValueError('Train the outcome model before starting live analysis.')
@@ -189,7 +195,11 @@ class OutcomeService:
         frame = pd.DataFrame(rates).sort_values('time').drop_duplicates('time').reset_index(drop=True)
         if len(frame) < 200:
             raise ValueError('Not enough closed broker candles for live analysis.')
-        amt = _amt_features(frame, config['session'], config['ib'], row_size=config['row_size'])
+        timeframe = result.get('timeframe', 'M15')
+        context = frame if timeframe == 'M15' else pd.DataFrame(profile_rates).sort_values('time').drop_duplicates('time').reset_index(drop=True)
+        if context.empty:
+            raise ValueError('Closed M15 profile candles are unavailable.')
+        amt = _aligned_amt_features(frame, context, timeframe, config['session'], config['ib'], config['row_size'])
         base = _ohlc_features(frame)
         volume = frame['tick_volume'].to_numpy(float) if 'tick_volume' in frame else np.zeros(len(frame))
         regime = market_feature_matrix(frame.open, frame.high, frame.low, frame.close, volume)

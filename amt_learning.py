@@ -25,6 +25,8 @@ ADR_MULTIPLIER = 0.20
 TPO_MINUTES = 30
 ROW_SIZE = 0.50
 VALUE_AREA_FRACTION = 0.70
+TIMEFRAME_SECONDS = {'M1': 60, 'M3': 180, 'M5': 300, 'M10': 600, 'M12': 720,
+                     'M15': 900, 'M30': 1800, 'H1': 3600, 'H4': 14400}
 BASE_FEATURES = [
     'ret_1', 'ret_2', 'ret_4', 'ret_8', 'ret_20', 'range_atr',
     'body_atr', 'upper_wick_atr', 'lower_wick_atr', 'volatility_20',
@@ -42,12 +44,12 @@ def _read_history(path: Path, minimum_rows: int = 10000) -> pd.DataFrame:
     frame = pd.read_csv(path)
     required = {'time', 'open', 'high', 'low', 'close'}
     if not required.issubset(frame.columns):
-        raise ValueError(f'M15 history is missing columns: {sorted(required - set(frame.columns))}')
+        raise ValueError(f'History is missing columns: {sorted(required - set(frame.columns))}')
     for name in required:
         frame[name] = pd.to_numeric(frame[name], errors='coerce')
     frame = frame.dropna(subset=list(required)).sort_values('time').drop_duplicates('time').reset_index(drop=True)
     if len(frame) < minimum_rows:
-        raise ValueError(f'AMT learning needs substantial history; file has {len(frame):,} M15 rows.')
+        raise ValueError(f'AMT learning needs substantial history; file has {len(frame):,} rows.')
     values = frame[['open', 'high', 'low', 'close']].to_numpy(float)
     if not np.isfinite(values).all() or np.any(values[:, 2] > values[:, 3]) or np.any(values[:, 1] < values[:, 3]):
         raise ValueError('History contains invalid OHLC prices.')
@@ -271,18 +273,56 @@ def _ohlc_features(frame: pd.DataFrame) -> np.ndarray:
     return features.astype(np.float32)
 
 
-def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progress_callback=None, symbol='XAUUSD', row_size=ROW_SIZE) -> dict:
+def _aligned_amt_features(frame, context, timeframe, session_hour, ib_minutes, row_size, progress_callback=None):
+    if timeframe not in TIMEFRAME_SECONDS:
+        raise ValueError(f'Unsupported AMT training timeframe: {timeframe}')
+    if timeframe == 'M15':
+        return _amt_features(frame, session_hour, ib_minutes, progress_callback, row_size=row_size)
+    values = _amt_features(context, session_hour, ib_minutes, progress_callback, row_size=row_size)
+    context_close = context.time.to_numpy(np.int64) + 900
+    target_close = frame.time.to_numpy(np.int64) + TIMEFRAME_SECONDS[timeframe]
+    indices = np.searchsorted(context_close, target_close, side='right') - 1
+    result = np.full((len(frame), len(AMT_FEATURES)), np.nan, dtype=np.float32)
+    eligible = indices >= 0
+    eligible &= target_close - context_close[np.maximum(indices, 0)] < 900
+    offset = session_hour * 3600
+    eligible &= np.floor_divide(target_close - 1 - offset, 86400) == np.floor_divide(context_close[np.maximum(indices, 0)] - 1 - offset, 86400)
+    result[eligible] = values[indices[eligible]]
+    def scale(data):
+        close = data.close.to_numpy(float)
+        previous = np.r_[close[0], close[:-1]]
+        true_range = np.maximum.reduce((data.high.to_numpy(float) - data.low.to_numpy(float),
+                                        np.abs(data.high.to_numpy(float) - previous),
+                                        np.abs(data.low.to_numpy(float) - previous)))
+        atr = pd.Series(true_range).rolling(14, min_periods=14).mean().to_numpy()
+        return np.maximum(np.where(np.isfinite(atr), atr, 0), row_size)
+    source_scale = scale(context)[np.maximum(indices, 0)]
+    target_scale = scale(frame)
+    source_price = context.close.to_numpy(float)[np.maximum(indices, 0)]
+    target_price = frame.close.to_numpy(float)
+    for name in ('tpo_poc_distance_atr', 'tpo_vah_distance_atr', 'tpo_val_distance_atr', 'ib_high_distance_atr', 'ib_low_distance_atr'):
+        column = AMT_FEATURES.index(name)
+        level = source_price - result[:, column] * source_scale
+        result[:, column] = (target_price - level) / target_scale
+    for name in ('tpo_value_width_atr', 'poc_migration_atr', 'ib_range_atr'):
+        column = AMT_FEATURES.index(name)
+        result[:, column] *= source_scale / target_scale
+    return result
+
+
+def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progress_callback=None, symbol='XAUUSD', row_size=ROW_SIZE, timeframe='M15', context_path=None) -> dict:
     if not 0 <= session_start_hour <= 23:
         raise ValueError('Session start hour must be from 0 to 23 UTC.')
     if ib_minutes not in (30, 60, 90, 120):
         raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
     if progress_callback:
-        progress_callback(8, f'Reading and validating {symbol} M15 history')
+        progress_callback(8, f'Reading and validating {symbol} {timeframe} history')
     frame = _read_history(path)
+    context = frame if timeframe == 'M15' else _read_history(context_path, minimum_rows=1)
     base = _ohlc_features(frame)
     if progress_callback:
         progress_callback(12, 'Building causal TPO, Value Area and Initial Balance features')
-    amt = _amt_features(frame, session_start_hour, ib_minutes, progress_callback, row_size=row_size)
+    amt = _aligned_amt_features(frame, context, timeframe, session_start_hour, ib_minutes, row_size, progress_callback)
     close = frame.close.to_numpy(float)
     delta = np.full(len(frame), np.nan)
     delta[:-HORIZON] = close[HORIZON:] - close[:-HORIZON]
@@ -295,7 +335,7 @@ def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progres
     valid = np.isfinite(delta) & np.isfinite(threshold) & np.isfinite(base).all(axis=1) & np.isfinite(amt).all(axis=1)
     anchors = np.flatnonzero(valid)
     if len(anchors) < 3000:
-        raise ValueError(f'Only {len(anchors):,} samples have complete causal OHLC and AMT features; more M15 history is needed.')
+        raise ValueError(f'Only {len(anchors):,} samples have complete causal OHLC and AMT features; more {timeframe} and M15 history is needed.')
     n = len(frame)
     edges = np.linspace(.40, .85, 6)
     purge = HORIZON
@@ -333,7 +373,7 @@ def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progres
                                  for name, value in zip(AMT_FEATURES, importance)], key=lambda item: item['mean_tree_importance'], reverse=True)
     return {
         'method': 'causal TPO/IB/value-migration features vs OHLC-only baseline; same RandomForest and same walk-forward folds',
-        'symbol': symbol, 'timeframe': 'M15', 'history_rows': len(frame),
+        'symbol': symbol, 'timeframe': timeframe, 'profile_source_timeframe': 'M15', 'history_rows': len(frame),
         'history_start_utc': int(frame.time.iloc[0]), 'history_end_utc': int(frame.time.iloc[-1]),
         'session_start_utc_hour': session_start_hour, 'initial_balance_minutes': ib_minutes,
         'tpo_bracket_minutes': TPO_MINUTES, 'fixed_price_row_size': row_size,
@@ -348,7 +388,7 @@ def learn(path: Path, session_start_hour: int = 0, ib_minutes: int = 60, progres
     }
 
 
-def recommend_session_start(path: Path, ib_minutes: int = 60, progress_callback=None, row_size=ROW_SIZE) -> dict:
+def recommend_session_start(path: Path, ib_minutes: int = 60, progress_callback=None, row_size=ROW_SIZE, timeframe='M15', context_path=None) -> dict:
     """Compare UTC session starts on a purged walk-forward validation slice.
 
     This is a research ranking, not a claim that the selected session is
@@ -358,6 +398,7 @@ def recommend_session_start(path: Path, ib_minutes: int = 60, progress_callback=
     if ib_minutes not in (30, 60, 90, 120):
         raise ValueError('Initial Balance duration must be 30, 60, 90 or 120 minutes.')
     frame = _read_history(path)
+    context = frame if timeframe == 'M15' else _read_history(context_path, minimum_rows=1)
     base = _ohlc_features(frame)
     close = frame.close.to_numpy(float)
     delta = np.full(len(frame), np.nan)
@@ -375,7 +416,7 @@ def recommend_session_start(path: Path, ib_minutes: int = 60, progress_callback=
     split_valid = int(n * .85)
     candidates = []
     for candidate_number, session_hour in enumerate(range(24), start=1):
-        amt = _amt_features(frame, session_hour, ib_minutes, row_size=row_size)
+        amt = _aligned_amt_features(frame, context, timeframe, session_hour, ib_minutes, row_size)
         valid = np.isfinite(delta) & np.isfinite(threshold) & np.isfinite(base).all(axis=1) & np.isfinite(amt).all(axis=1)
         train = np.flatnonzero(valid & (np.arange(n) < split_train - HORIZON))
         validation = np.flatnonzero(valid & (np.arange(n) >= split_train) & (np.arange(n) < split_valid - HORIZON))
@@ -424,10 +465,12 @@ class AMTLearningService:
         with self.lock:
             return dict(self.state)
 
-    def start(self, symbol: str = 'XAUUSD', session_start_hour=1, ib_minutes: int = 60, row_size=ROW_SIZE) -> dict:
+    def start(self, symbol: str = 'XAUUSD', session_start_hour=1, ib_minutes: int = 60, row_size=ROW_SIZE, timeframe='M15') -> dict:
         if not isinstance(symbol, str) or not symbol.strip() or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
             raise ValueError('Invalid symbol.')
         symbol = symbol.strip()
+        if timeframe not in TIMEFRAME_SECONDS:
+            raise ValueError('Unsupported AMT training timeframe.')
         if not np.isfinite(row_size) or row_size <= 0:
             raise ValueError('Invalid AMT row size.')
         automatic = session_start_hour == 'auto'
@@ -438,26 +481,29 @@ class AMTLearningService:
         with self.lock:
             if self.state['running']:
                 raise ValueError('AMT learning is already running.')
-            self.state = {'running': True, 'stage': 'starting', 'message': f'Preparing {symbol} M15 history', 'symbol': symbol, 'progress': 1, 'error': '', 'result': None}
-        threading.Thread(target=self._run, args=(symbol, None if automatic else int(session_start_hour), int(ib_minutes), row_size), daemon=True, name='amt-learning').start()
+            self.state = {'running': True, 'stage': 'starting', 'message': f'Preparing {symbol} {timeframe} and M15 history', 'symbol': symbol, 'timeframe': timeframe, 'progress': 1, 'error': '', 'result': None}
+        threading.Thread(target=self._run, args=(symbol, None if automatic else int(session_start_hour), int(ib_minutes), row_size, timeframe), daemon=True, name='amt-learning').start()
         return self.status()
 
     def _update(self, **fields):
         with self.lock:
             self.state.update(fields)
 
-    def _run(self, symbol, session_start_hour, ib_minutes: int, row_size):
+    def _run(self, symbol, session_start_hour, ib_minutes: int, row_size, timeframe='M15'):
         from history_download_service import safe_symbol_filename
-        path = self.history_dir / (safe_symbol_filename(symbol) + '_M15.csv')
+        path = self.history_dir / (safe_symbol_filename(symbol) + '_' + timeframe + '.csv')
+        context_path = self.history_dir / (safe_symbol_filename(symbol) + '_M15.csv')
         try:
-            if not path.exists():
-                self._update(stage='download', message=f'Downloading {symbol} M15 history from MetaTrader 5')
+            missing = [tf for tf, history in ((timeframe, path), ('M15', context_path)) if not history.exists()]
+            if missing:
+                self._update(stage='download', message=f'Downloading {symbol} {", ".join(dict.fromkeys(missing))} history from MetaTrader 5')
                 current = self.downloader.status()
                 if current.get('running'):
                     while self.downloader.status().get('running'):
                         time.sleep(1)
-                if not path.exists():
-                    self.downloader.start([symbol], ['M15'], force=False)
+                missing = [tf for tf, history in ((timeframe, path), ('M15', context_path)) if not history.exists()]
+                if missing:
+                    self.downloader.start([symbol], list(dict.fromkeys(missing)), force=False)
                     while True:
                         current = self.downloader.status()
                         if not current.get('running'):
@@ -466,21 +512,22 @@ class AMTLearningService:
                             break
                         total = max(1, int(current.get('total', 0)))
                         done = int(current.get('done', 0))
-                        self._update(progress=round(10 * done / total), message=f"Downloading {symbol} M15 · {done}/{total} · {current.get('current', '')}")
+                        self._update(progress=round(10 * done / total), message=f"Downloading {symbol} history · {done}/{total} · {current.get('current', '')}")
                         time.sleep(1)
             recommendation = None
             if session_start_hour is None:
                 self._update(stage='search', progress=2, message='Searching all 24 UTC session start times')
                 recommendation = recommend_session_start(
-                    path, ib_minutes, row_size=row_size,
+                    path, ib_minutes, row_size=row_size, timeframe=timeframe, context_path=context_path,
                     progress_callback=lambda value, message: self._update(stage='search', progress=round(value), message=message))
                 session_start_hour = recommendation['best_session_start_utc_hour']
             self._update(stage='learning', progress=58, message=f'Validating selected AMT session at {session_start_hour:02d}:00 UTC')
-            result = learn(path, session_start_hour, ib_minutes, symbol=symbol, row_size=row_size,
+            result = learn(path, session_start_hour, ib_minutes, symbol=symbol, row_size=row_size, timeframe=timeframe, context_path=context_path,
                            progress_callback=lambda value, message: self._update(stage='learning', progress=round(58 + value * .42), message=message))
             if recommendation:
                 result['session_recommendation'] = recommendation
-            report = self.history_dir / ('amt_learning_report_' + quote(symbol.upper(), safe='') + '.json')
+            suffix = '' if timeframe == 'M15' else '_' + timeframe
+            report = self.history_dir / ('amt_learning_report_' + quote(symbol.upper(), safe='') + suffix + '.json')
             report.write_text(json.dumps(result, indent=2), encoding='utf-8')
             result['report_file'] = str(report)
             self._update(running=False, stage='complete', progress=100, message='AMT learning completed · results are below', error='', result=result)

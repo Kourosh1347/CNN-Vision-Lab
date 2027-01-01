@@ -24,7 +24,7 @@ const goaPanel = (() => {
     panel.setAttribute('aria-label', 'GOA research');
     panel.innerHTML = `<header><h2>🦗 پژوهش GOA و آموزش در Colab</h2><button class="goa-close" aria-label="بستن">×</button></header>
       <div class="goa-body">
-        <div class="goa-note">نماد چارت: <b id="goaSymbol">—</b> | تایم‌فریم: <b id="goaTimeframe">—</b> &nbsp; <span class="goa-muted">برای این آزمایش تاریخچهٔ M15 همان نماد لازم است.</span></div>
+        <div class="goa-note">نماد چارت: <b id="goaSymbol">—</b> | تایم‌فریم: <b id="goaTimeframe">—</b> &nbsp; <span class="goa-muted">برای این آزمایش تاریخچهٔ نماد و تایم‌فریم انتخابی لازم است.</span></div>
         <div class="goa-flow">
           <div class="goa-card"><b>۱. داده و برچسب</b>کندل‌ها + ADR<br>جهت ۲۰ کندل بعد</div>
           <div class="goa-card goa-gold"><b>۲. جست‌وجوی GOA</b>پنجره‌ها، کرنل و فیلترها</div>
@@ -77,8 +77,8 @@ const goaPanel = (() => {
     const budget = Number(panel.querySelector('#goaBudget').value);
     const population = Number(panel.querySelector('#goaPopulation').value);
     const epochs = Number(panel.querySelector('#goaEpochs').value);
-    if (!selection.symbol || selection.timeframe.toUpperCase() !== 'M15' || !Number.isFinite(percent) || percent <= 0 || percent > 200 || !Number.isInteger(budget) || budget < 3 || budget > 50 || !Number.isInteger(population) || population < 2 || population > budget || !Number.isInteger(epochs) || epochs < 1 || epochs > 20) {
-      message.textContent = 'نماد و تایم‌فریم M15 و مقادیر معتبر را انتخاب کن؛ جمعیت نباید از تعداد آزمون بیشتر باشد.'; return;
+    if (!selection.symbol || !selection.timeframe || !Number.isFinite(percent) || percent <= 0 || percent > 200 || !Number.isInteger(budget) || budget < 3 || budget > 50 || !Number.isInteger(population) || population < 2 || population > budget || !Number.isInteger(epochs) || epochs < 1 || epochs > 20) {
+      message.textContent = 'نماد، تایم‌فریم و مقادیر معتبر را انتخاب کن؛ جمعیت نباید از تعداد آزمون بیشتر باشد.'; return;
     }
     button.disabled = true; message.textContent = 'در حال آماده‌سازی تاریخچه و نوت‌بوک…';
     try {
@@ -86,7 +86,7 @@ const goaPanel = (() => {
       const response = await fetch('/api/goa-notebook?' + query);
       if (!response.ok) { const error = await response.json(); throw new Error(error.error || 'Notebook creation failed'); }
       const blob = await response.blob(); const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'GOA_Research_' + encodeURIComponent(selection.symbol) + '.ipynb'; anchor.click();
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'GOA_Research_' + encodeURIComponent(selection.symbol) + '_' + selection.timeframe + '.ipynb'; anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       message.textContent = 'نوت‌بوک دانلود شد. Colab را باز کن، فایل را بارگذاری و سلول‌ها را به‌ترتیب اجرا کن.';
     } catch (error) { message.textContent = 'خطا: ' + error.message; }

@@ -77,9 +77,12 @@ const goaReport = (() => {
     const goa = best('GOA-inspired'), random = best('Random');
     const baseline = report.baseline_macro_f1.reduce((sum, value) => sum + value, 0) / report.baseline_macro_f1.length;
     const chart = currentChart();
-    result.append(make('h4', 'خلاصهٔ گزارش ' + report.symbol));
+    const reportTimeframe = report.timeframe || 'M15';
+    result.append(make('h4', 'خلاصهٔ گزارش ' + report.symbol + ' · ' + reportTimeframe));
     if (chart.symbol && report.symbol.toUpperCase() !== chart.symbol.toUpperCase())
       result.append(make('p', 'نماد گزارش با نماد فعلی چارت (' + chart.symbol + ') متفاوت است.', 'goa-report-warning'));
+    if (chart.timeframe && reportTimeframe.toUpperCase() !== chart.timeframe.toUpperCase())
+      result.append(make('p', 'تایم‌فریم گزارش با تایم‌فریم فعلی چارت (' + chart.timeframe + ') متفاوت است.', 'goa-report-warning'));
     const grid = make('div', undefined, 'goa-results-grid');
     for (const [label, value] of [['بهترین GOA', goa.mean_macro_f1], ['بهترین Random', random.mean_macro_f1], ['میانگین مدل پایه', baseline]]) {
       const card = make('div', undefined, 'goa-result-card'); card.append(make('span', label), make('strong', percent(value))); grid.append(card);

@@ -279,17 +279,26 @@ class APIServer(BaseHTTPRequestHandler):
 
         if path == '/api/market-outcomes/live':
             try:
-                symbol = urllib.parse.parse_qs(parsed.query).get('symbol', [''])[0].strip()
+                query = urllib.parse.parse_qs(parsed.query)
+                symbol = query.get('symbol', [''])[0].strip()
+                timeframe = query.get('timeframe', ['M15'])[0].strip().upper()
+                timeframe_value = next((value for value, name, _ in TIMEFRAMES if name == timeframe), None)
+                if timeframe_value is None:
+                    raise ValueError('Unsupported chart timeframe.')
                 state = get_outcome_service().status()
-                if not state.get('result') or state['result']['symbol'].casefold() != symbol.casefold():
-                    raise ValueError('Train the outcome model for the selected chart symbol first.')
+                if not state.get('result') or state['result']['symbol'].casefold() != symbol.casefold() or state['result'].get('timeframe', 'M15') != timeframe:
+                    raise ValueError('Train the outcome model for the selected symbol and timeframe first.')
                 with MT5_LOCK:
                     terminal = mt5.terminal_info()
-                    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M15, 1, 800) if terminal and terminal.connected else None
+                    rates = mt5.copy_rates_from_pos(symbol, timeframe_value, 1, 800) if terminal and terminal.connected else None
+                    profile_rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M15, 1, 800) if terminal and terminal.connected and timeframe != 'M15' else None
                 if rates is None or len(rates) == 0:
-                    raise ValueError(f'MT5 is disconnected or {symbol} M15 candles are unavailable.')
-                result = get_outcome_service().live(rates)
-                result['age_seconds'] = max(0, int(time.time()) - result['latest_time'] - 900)
+                    raise ValueError(f'MT5 is disconnected or {symbol} {timeframe} candles are unavailable.')
+                if timeframe != 'M15' and (profile_rates is None or len(profile_rates) == 0):
+                    raise ValueError(f'{symbol} M15 profile candles are unavailable.')
+                result = get_outcome_service().live(rates, profile_rates)
+                from amt_learning import TIMEFRAME_SECONDS
+                result['age_seconds'] = max(0, int(time.time()) - result['latest_time'] - TIMEFRAME_SECONDS[timeframe])
                 self._send_json(result, 200, allow_nan=False)
             except Exception as error:
                 self._send_json({'error': str(error)}, 400, allow_nan=False)
@@ -307,6 +316,9 @@ class APIServer(BaseHTTPRequestHandler):
                 from amt_learning import latest_levels
                 query = urllib.parse.parse_qs(parsed.query)
                 symbol = query.get('symbol', ['XAUUSD'])[0].strip()
+                timeframe = query.get('timeframe', ['M15'])[0].strip().upper()
+                if timeframe not in {item[1] for item in TIMEFRAMES}:
+                    raise ValueError('Select a supported chart timeframe.')
                 session_value = query.get('session', ['1'])[0]
                 ib = int(query.get('ib', ['60'])[0])
                 from gasf_similar import history_path
@@ -331,8 +343,9 @@ class APIServer(BaseHTTPRequestHandler):
                         raise TimeoutError(f'Timed out while downloading {symbol} M15 history from MetaTrader 5.')
                 recommendation = None
                 if session_value == 'auto':
-                    report_path = Path(_DIR, 'history', 'amt_learning_report_' + urllib.parse.quote(symbol.upper(), safe='') + '.json')
-                    if not report_path.is_file() and symbol.upper() == 'XAUUSD':
+                    suffix = '' if timeframe == 'M15' else '_' + timeframe
+                    report_path = Path(_DIR, 'history', 'amt_learning_report_' + urllib.parse.quote(symbol.upper(), safe='') + suffix + '.json')
+                    if not report_path.is_file() and symbol.upper() == 'XAUUSD' and timeframe == 'M15':
                         report_path = Path(_DIR, 'history', 'amt_learning_report.json')
                     if report_path.is_file():
                         try:
@@ -648,12 +661,14 @@ class APIServer(BaseHTTPRequestHandler):
         if path == "/api/goa-notebook":
             try:
                 from goa_notebook import build_goa_notebook
+                from history_download_service import safe_symbol_filename
                 qs = urllib.parse.parse_qs(parsed.query)
                 symbol = qs.get('symbol', [''])[0].strip()
                 if not symbol or len(symbol) > 128 or any(ord(char) < 32 for char in symbol):
                     raise ValueError('Invalid symbol.')
-                if qs.get('timeframe', [''])[0].upper() != 'M15':
-                    raise ValueError('This experiment currently requires M15 history.')
+                timeframe = qs.get('timeframe', ['M15'])[0].upper()
+                if timeframe not in {item[1] for item in TIMEFRAMES}:
+                    raise ValueError('Select a supported chart timeframe.')
                 adr = float(qs.get('adr_multiplier', ['0.1'])[0])
                 budget = int(qs.get('budget', ['6'])[0])
                 population = int(qs.get('population', ['3'])[0])
@@ -661,14 +676,14 @@ class APIServer(BaseHTTPRequestHandler):
                 if not math.isfinite(adr) or not 0 < adr <= 2 or not 3 <= budget <= 50 or not 2 <= population <= budget or not 1 <= epochs <= 20:
                     raise ValueError('Invalid ADR percentage, trial budget, population or epochs.')
                 history_dir = Path(_DIR, 'history')
-                history_path = next((item for item in history_dir.glob('*.csv') if item.name.casefold() == (symbol + '_M15.csv').casefold()), None)
-                if history_path is None and symbol.upper() == 'XAUUSD':
+                history_path = next((item for item in history_dir.glob('*.csv') if item.name.casefold() == (safe_symbol_filename(symbol) + '_' + timeframe + '.csv').casefold()), None)
+                if history_path is None and symbol.upper() == 'XAUUSD' and timeframe == 'M15':
                     history_path = Path(_DIR, 'XAUUSD_M15_History.csv')
                 if history_path is None or not history_path.is_file():
-                    raise ValueError(f'Download {symbol} M15 history first using History Download.')
-                notebook = build_goa_notebook(symbol, history_path.read_bytes(), adr, budget, population, epochs)
+                    raise ValueError(f'Download {symbol} {timeframe} history first using History Download.')
+                notebook = build_goa_notebook(symbol, history_path.read_bytes(), adr, budget, population, epochs, timeframe=timeframe)
                 body = json.dumps(notebook, ensure_ascii=False).encode('utf-8')
-                filename = 'GOA_Research_' + urllib.parse.quote(symbol, safe='') + '.ipynb'
+                filename = 'GOA_Research_' + urllib.parse.quote(symbol, safe='') + '_' + timeframe + '.ipynb'
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/x-ipynb+json')
                 self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
@@ -821,7 +836,10 @@ class APIServer(BaseHTTPRequestHandler):
                 if not isinstance(symbol, str) or not symbol.strip():
                     raise ValueError('Select a valid broker symbol.')
                 payload['row_size'] = broker_point(symbol.strip(), required=True) * 50
-                self._send_json(get_outcome_service().start(payload, symbol.strip()), 200, allow_nan=False)
+                timeframe = payload.get('timeframe', 'M15')
+                if not isinstance(timeframe, str) or timeframe.upper() not in {item[1] for item in TIMEFRAMES}:
+                    raise ValueError('Select a supported chart timeframe.')
+                self._send_json(get_outcome_service().start(payload, symbol.strip(), timeframe.upper()), 200, allow_nan=False)
             except (ValueError, TypeError, OverflowError) as error:
                 self._send_json({'error': str(error)}, 400)
             return
@@ -838,7 +856,10 @@ class APIServer(BaseHTTPRequestHandler):
                 symbol = payload.get('symbol', '')
                 if not isinstance(symbol, str) or not symbol.strip():
                     raise ValueError('Select a valid broker symbol.')
-                self._send_json(get_amt_service().start(symbol.strip(), session, ib, row_size=broker_point(symbol.strip(), required=True) * 50), 200)
+                timeframe = payload.get('timeframe', 'M15')
+                if not isinstance(timeframe, str) or timeframe.upper() not in {item[1] for item in TIMEFRAMES}:
+                    raise ValueError('Select a supported chart timeframe.')
+                self._send_json(get_amt_service().start(symbol.strip(), session, ib, row_size=broker_point(symbol.strip(), required=True) * 50, timeframe=timeframe.upper()), 200)
             except Exception as error:
                 self._send_json({"error": str(error)}, 400)
             return

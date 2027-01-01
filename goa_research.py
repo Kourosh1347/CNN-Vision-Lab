@@ -118,7 +118,7 @@ def evaluate(data, folds, config, epochs, seed):
     return scores
 
 
-def run(csv_path, symbol, adr_multiplier=.1, budget=6, population=3, epochs=1, train_cap=3000, validation_cap=800, seed=42, output_prefix='goa_research'):
+def run(csv_path, symbol, adr_multiplier=.1, budget=6, population=3, epochs=1, train_cap=3000, validation_cap=800, seed=42, output_prefix='goa_research', timeframe='M15'):
     if not 0 < adr_multiplier <= 2 or not 3 <= budget <= 50 or not 2 <= population <= budget:
         raise ValueError('Invalid ADR multiplier, search budget or population.')
     if not 1 <= epochs <= 20 or train_cap < 50 or validation_cap < 50:
@@ -167,7 +167,7 @@ def run(csv_path, symbol, adr_multiplier=.1, budget=6, population=3, epochs=1, t
         fold_details.append({'train_start_utc': timestamp(training[0]), 'train_end_utc': timestamp(training[-1]),
                              'validation_start_utc': timestamp(validation[0]), 'validation_end_utc': timestamp(validation[-1]),
                              'train_samples': len(training), 'validation_samples': len(validation)})
-    report = {'symbol':symbol, 'adr_multiplier':adr_multiplier, 'horizon':HORIZON, 'budget_per_method':budget,
+    report = {'symbol':symbol, 'timeframe':timeframe, 'adr_multiplier':adr_multiplier, 'horizon':HORIZON, 'budget_per_method':budget,
               'population':population, 'epochs':epochs, 'seed':seed, 'train_cap':train_cap, 'validation_cap':validation_cap,
               'history_sha256':hashlib.sha256(Path(csv_path).read_bytes()).hexdigest(), 'folds':fold_details,
               'reserved_start_utc':str(pd.to_datetime(frame.time.iloc[reserved],unit='s',utc=True)),
